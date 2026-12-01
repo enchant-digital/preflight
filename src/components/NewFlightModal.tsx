@@ -1,0 +1,66 @@
+import { useRef, useState } from 'react';
+import { createClient, createFlight, uploadFile } from '../lib/api';
+import type { Client, Flight } from '../lib/types';
+import { Icon } from './ui';
+
+export default function NewFlightModal({ clients, defaultClient, onClose, onCreated }:
+  { clients: Client[]; defaultClient?: string; onClose: () => void; onCreated: (f: Flight) => void }) {
+  const [kind, setKind] = useState<'website' | 'upload'>('website');
+  const [url, setUrl] = useState(''); const [title, setTitle] = useState('');
+  const [clientId, setClientId] = useState(defaultClient ?? clients[0]?.id ?? '__new');
+  const [newClient, setNewClient] = useState(''); const [file, setFile] = useState<File | null>(null);
+  const [deadline, setDeadline] = useState(() => { const d = new Date(Date.now() + 3 * 86400000); return d.toISOString().slice(0, 10); });
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setErr(null); setBusy(true);
+    try {
+      let cid = clientId;
+      if (cid === '__new') { if (!newClient.trim()) throw new Error('Name the client.'); cid = (await createClient(newClient.trim(), kind === 'website' ? url : undefined)).id; }
+      let fileUrl: string | null = null;
+      if (kind === 'upload') { if (!file) throw new Error('Choose a file to upload.'); fileUrl = await uploadFile(file, 'uploads', file.name.split('.').pop() || 'bin'); }
+      let u = url.trim(); if (kind === 'website') { if (!u) throw new Error('Add the site URL.'); if (!/^https?:\/\//.test(u)) u = 'https://' + u; }
+      const f = await createFlight({ client_id: cid, kind, title: title.trim() || (kind === 'website' ? new URL(u).hostname : file!.name), url: kind === 'website' ? u : null, file_url: fileUrl, file_type: file?.type ?? null, deadline });
+      onCreated(f);
+    } catch (e: any) { setErr(e.message ?? 'Could not start the flight.'); } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="scrim" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <form className="modal" onSubmit={submit}>
+        <div className="row" style={{ alignItems: 'flex-start' }}>
+          <div className="col grow" style={{ gap: 6 }}><span className="eyebrow">New flight</span><h2>Start a new flight.</h2></div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
+        </div>
+        <div className="row" style={{ gap: 12, alignItems: 'stretch' }}>
+          <button type="button" className={`choice ${kind === 'website' ? 'on' : ''}`} onClick={() => setKind('website')}>
+            <Icon name="desktop" size={22} /><span className="medium">Website</span><span className="caption muted">Check a live site, staging or Shopify draft theme</span></button>
+          <button type="button" className={`choice ${kind === 'upload' ? 'on' : ''}`} onClick={() => setKind('upload')}>
+            <Icon name="upload" size={22} /><span className="medium">Upload</span><span className="caption muted">Images, PDFs or design exports for static review</span></button>
+        </div>
+        {kind === 'website'
+          ? <div className="field"><label>Site URL</label><input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://brand.com/?preview_theme_id=…" autoFocus /></div>
+          : <div className="dropzone" onClick={() => fileRef.current?.click()} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) setFile(f); }}>
+              <Icon name="upload" size={24} /><span className="medium">{file ? file.name : 'Drop a file or click to choose'}</span><span className="caption muted">PNG, JPG, WEBP or PDF</span>
+              <input ref={fileRef} type="file" hidden accept="image/*,application/pdf" onChange={e => setFile(e.target.files?.[0] ?? null)} />
+            </div>}
+        <div className="row" style={{ gap: 24, alignItems: 'flex-start' }}>
+          <div className="field grow"><label>Client</label>
+            <select value={clientId} onChange={e => setClientId(e.target.value)}>
+              {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="__new">+ New client…</option>
+            </select>
+            {clientId === '__new' && <input value={newClient} onChange={e => setNewClient(e.target.value)} placeholder="Client name" style={{ marginTop: 8 }} />}
+          </div>
+          <div className="field grow"><label>Flight name</label><input value={title} onChange={e => setTitle(e.target.value)} placeholder="Homepage redesign" /></div>
+        </div>
+        <div className="field"><label>Launch window</label><input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} /></div>
+        {kind === 'website' && <div className="note"><Icon name="link" size={18} /><span className="grow muted">Pinned checks need the Preflight snippet on the site (add it to a Shopify draft theme). Without it you can still leave checks on the screen.</span></div>}
+        {err && <span className="small" style={{ color: 'var(--plum)' }}>{err}</span>}
+        <div className="row" style={{ gap: 12 }}><span className="spacer" />
+          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn primary" disabled={busy}>{busy ? 'Launching…' : 'Start flight'}</button></div>
+      </form>
+    </div>
+  );
+}
