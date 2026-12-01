@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import ClickUpPanel from '../components/ClickUpPanel';
+import { supabase } from '../lib/supabase';
 import { ago, tMinus, updateFlight, viewUrl, type FlightSession } from '../lib/api';
 import type { Approval, Check, CheckStatus, Flight } from '../lib/types';
 import { STATUS_LABEL } from '../lib/types';
@@ -28,6 +30,7 @@ export default function Canvas({ session }: { session: FlightSession }) {
   const [sheet, setSheet] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null); const wrap = useRef<HTMLDivElement>(null); const imgWrap = useRef<HTMLDivElement>(null);
   const { toast, node: toastNode } = useToast();
+  const [params] = useSearchParams(); const deepCheck = params.get('check');
   const { theme, toggle: toggleTheme } = useTheme();
 
   const load = useCallback(async () => {
@@ -36,6 +39,8 @@ export default function Canvas({ session }: { session: FlightSession }) {
   }, [session]);
   useEffect(() => { load(); return session.subscribe(load); }, [load, session]);
   useEffect(() => { setStardust(false); return () => setStardust(true); }, []);
+  const deepDone = useRef(false);
+  useEffect(() => { if (deepCheck && !deepDone.current && checks.some(c => c.id === deepCheck)) { deepDone.current = true; setSelected(deepCheck); setSheet(true); } }, [deepCheck, checks]);
 
   // ── Bridge with the Preflight snippet inside the page ──
   const post = useCallback((msg: any) => frame.current?.contentWindow?.postMessage({ pf: 1, ...msg }, '*'), []);
@@ -123,8 +128,8 @@ export default function Canvas({ session }: { session: FlightSession }) {
           <button className={device === 'mobile' ? 'on' : ''} onClick={() => setDevice('mobile')} aria-label="Mobile"><Icon name="mobile" size={16} /></button></div>}
         <div className="row grow" style={{ justifyContent: 'flex-end', gap: 10 }}>
           {team && <span className="hide-m"><ThemeToggle theme={theme} onToggle={toggleTheme} /></span>}
-          {team && <button className="btn secondary sm hide-m" onClick={() => setSide(side === 'share' ? 'none' : 'share')}><Icon name="users" size={16} />Share</button>}
-          <button className="btn dark sm" onClick={() => setSide(side === 'launch' ? 'none' : 'launch')}><Icon name="check" size={16} />Launch checklist</button>
+          {team && <button className="btn secondary sm m-icon" onClick={() => setSide(side === 'share' ? 'none' : 'share')} aria-label="Share and ClickUp"><Icon name="users" size={16} /><span className="lbl-m">Share</span></button>}
+          <button className="btn dark sm m-icon" onClick={() => setSide(side === 'launch' ? 'none' : 'launch')} aria-label="Launch checklist"><Icon name="check" size={16} /><span className="lbl-m">Launch checklist</span></button>
         </div>
       </header>
 
@@ -290,6 +295,8 @@ function Launch({ flight, checks, approvals, session, team, onClose, onFlight, o
 }
 
 function Share({ flight, onClose, onFlight, toast }: { flight: Flight; onClose: () => void; onFlight: (p: Partial<Flight>) => Promise<void>; toast: (m: string) => void }) {
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  useEffect(() => { supabase.from('clients').select('workspace_id').eq('id', flight.client_id).single().then(({ data }) => setWorkspaceId((data as any)?.workspace_id ?? null)); }, [flight.client_id]);
   const link = `${window.location.origin}/f/${flight.share_slug}`;
   const copy = async (t: string, m: string) => { await navigator.clipboard.writeText(t); toast(m); };
   return (
@@ -300,6 +307,8 @@ function Share({ flight, onClose, onFlight, toast }: { flight: Flight; onClose: 
       <div className="row" style={{ gap: 12 }}><Icon name="comment" size={18} /><div className="col grow"><span className="small medium">Pause guest checks</span><span className="caption muted">Your crew can still add checks and replies</span></div>
         <button className={`switch ${flight.guests_paused ? 'on' : ''}`} onClick={() => onFlight({ guests_paused: !flight.guests_paused })} aria-label="Pause guest checks" /></div>
       <div className="field"><label>Launch window</label><input type="date" value={flight.deadline ?? ''} onChange={e => onFlight({ deadline: e.target.value || null })} /></div>
+      <div style={{ height: 1, background: 'var(--hairline)' }} />
+      <ClickUpPanel flight={flight} workspaceId={workspaceId} onFlight={onFlight} toast={toast} />
     </aside>
   );
 }
