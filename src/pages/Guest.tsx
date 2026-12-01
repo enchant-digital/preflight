@@ -13,7 +13,7 @@ export default function Guest() {
   const session = useMemo(() => name ? guestSession(slug, name) : null, [slug, name]);
   if (session) return <Canvas session={session} />;
   return (
-    <div className="col" data-dark="true" style={{ minHeight: '100vh', background: 'var(--navy)', color: '#fff', position: 'relative', overflow: 'hidden' }}>
+    <div className="col" data-dark="true" style={{ minHeight: '100vh', background: 'var(--ink)', color: '#fff', position: 'relative', overflow: 'hidden' }}>
       <div className="gradient-rule" />
       <StarCluster className="cluster" color="#fff" />
       <form className="col" style={{ maxWidth: 520, width: '100%', margin: 'auto', padding: '48px 24px', gap: 22, position: 'relative', zIndex: 1 }}

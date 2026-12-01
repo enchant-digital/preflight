@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ago, tMinus, updateFlight, type FlightSession } from '../lib/api';
+import { ago, tMinus, updateFlight, viewUrl, type FlightSession } from '../lib/api';
 import type { Approval, Check, CheckStatus, Flight } from '../lib/types';
 import { STATUS_LABEL } from '../lib/types';
 import { setStardust, starBurst } from '../lib/stardust';
-import { Avatar, Chip, Icon, Star, VoiceNote, useToast } from '../components/ui';
+import { Avatar, Chip, Icon, Star, ThemeToggle, VoiceNote, useToast } from '../components/ui';
+import { useTheme } from '../lib/theme';
 import Composer, { type Draft } from '../components/Composer';
 
 type Pick = { x: number; y: number; selector?: string; rect?: { x: number; y: number; w: number; h: number }; path?: string; anchor: Check['anchor']; voice?: boolean };
@@ -27,6 +28,7 @@ export default function Canvas({ session }: { session: FlightSession }) {
   const [sheet, setSheet] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null); const wrap = useRef<HTMLDivElement>(null); const imgWrap = useRef<HTMLDivElement>(null);
   const { toast, node: toastNode } = useToast();
+  const { theme, toggle: toggleTheme } = useTheme();
 
   const load = useCallback(async () => {
     try { const d = await session.load(); setFlight(d.flight); setClientName(d.clientName); setChecks(d.checks); setApprovals(d.approvals); }
@@ -103,8 +105,11 @@ export default function Canvas({ session }: { session: FlightSession }) {
       <div className="gradient-rule" style={{ height: 3 }} />
       <header className="topbar">
         <div className="row grow" style={{ gap: 12, minWidth: 0 }}>
-          {team ? <Link to="/" title="Mission control" style={{ display: 'flex' }}><Star size={20} /></Link> : <Star size={20} />}
-          <span className="small muted hide-m">{clientName}  /</span>
+          {team && flight.id !== 'demo' ? <>
+            <Link to="/" className="icon-btn" title="Back to mission control" aria-label="Back"><Icon name="arrowLeft" size={18} /></Link>
+            <Link to="/" className="row small muted hide-m crumb" style={{ gap: 6 }}><Star size={16} />Home</Link><span className="small muted hide-m">/</span>
+            <Link to={`/clients/${flight.client_id}`} className="small muted hide-m crumb">{clientName}</Link><span className="small muted hide-m">/</span>
+          </> : <><Star size={20} /><span className="small muted hide-m">{clientName}  /</span></>}
           <span className="small medium" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{flight.title}</span>
           <span className="caption hide-m" style={{ background: 'var(--ivory)', padding: '4px 10px', borderRadius: 999 }}>Version {flight.version}</span>
         </div>
@@ -117,6 +122,7 @@ export default function Canvas({ session }: { session: FlightSession }) {
           <button className={device === 'desktop' ? 'on' : ''} onClick={() => setDevice('desktop')} aria-label="Desktop"><Icon name="desktop" size={16} /></button>
           <button className={device === 'mobile' ? 'on' : ''} onClick={() => setDevice('mobile')} aria-label="Mobile"><Icon name="mobile" size={16} /></button></div>}
         <div className="row grow" style={{ justifyContent: 'flex-end', gap: 10 }}>
+          {team && <span className="hide-m"><ThemeToggle theme={theme} onToggle={toggleTheme} /></span>}
           {team && <button className="btn secondary sm hide-m" onClick={() => setSide(side === 'share' ? 'none' : 'share')}><Icon name="users" size={16} />Share</button>}
           <button className="btn dark sm" onClick={() => setSide(side === 'launch' ? 'none' : 'launch')}><Icon name="check" size={16} />Launch checklist</button>
         </div>
@@ -154,7 +160,7 @@ export default function Canvas({ session }: { session: FlightSession }) {
         {/* Stage */}
         <div className="stage">
           <div className="frame-wrap" ref={wrap} style={{ width: device === 'mobile' ? 393 : '100%', marginTop: device === 'mobile' ? 16 : 0, height: device === 'mobile' ? 'calc(100% - 32px)' : '100%', borderRadius: device === 'mobile' ? 16 : 0, overflow: 'hidden' }}>
-            {flight.kind === 'website' && flight.url && <iframe ref={frame} src={flight.url} title={flight.title} onLoad={onFrameLoad} />}
+            {flight.kind === 'website' && flight.url && <iframe ref={frame} src={viewUrl(flight.url)} title={flight.title} onLoad={onFrameLoad} />}
             {flight.kind === 'upload' && flight.file_url && (isImage ? (
               <div style={{ height: '100%', overflow: 'auto', background: 'var(--hairline)', padding: 24 }}>
                 <div ref={imgWrap} style={{ position: 'relative', maxWidth: 1100, margin: '0 auto', cursor: mode === 'browse' ? 'default' : 'crosshair' }} onClick={imageClick}>
@@ -173,7 +179,7 @@ export default function Canvas({ session }: { session: FlightSession }) {
               style={{ position: 'absolute', ...composerPos() }} onCancel={() => setPick(null)} onSubmit={submitCheck} />}
           </div>
           {bridged === false && flight.kind === 'website' && <div className="banner"><Icon name="link" size={16} />
-            <span>Basic mode: checks pin to the screen, not the page. {team ? <>Add the <button className="link" onClick={() => setSide('share')}>Preflight snippet</button> to pin checks to elements.</> : 'Scroll to the spot first, then click.'}</span></div>}
+            <span>This page didn’t fully load in Preflight, so checks pin to the screen instead of the page. Scroll to the spot first, then click. <a className="link" href={flight.url ?? '#'} target="_blank" rel="noopener">Open the live site</a></span></div>}
           {mode !== 'browse' && !pick && <div className="hint"><Icon name={mode === 'voice' ? 'mic' : 'comment'} size={14} />{mode === 'voice' ? 'Click a section to start talking' : 'Click any element to add a check'}</div>}
         </div>
 
@@ -186,8 +192,8 @@ export default function Canvas({ session }: { session: FlightSession }) {
       {/* Mobile toolbar */}
       <div className="mbar" data-no-dust>
         <div className="seg" style={{ background: 'var(--navy-surface)' }}>
-          <button className={mode === 'browse' ? 'on' : ''} style={mode === 'browse' ? { background: '#fff', color: 'var(--navy)' } : { color: '#fff' }} onClick={() => { setMode('browse'); setPick(null); }}><Icon name="cursor" size={16} />Browse</button>
-          <button className={mode === 'check' ? 'on' : ''} style={mode === 'check' ? { background: '#fff', color: 'var(--navy)' } : { color: '#fff' }} onClick={() => setMode('check')}><Icon name="comment" size={16} />Check</button></div>
+          <button className={mode === 'browse' ? 'on' : ''} style={mode === 'browse' ? { background: 'var(--white)', color: 'var(--navy)' } : { color: '#fff' }} onClick={() => { setMode('browse'); setPick(null); }}><Icon name="cursor" size={16} />Browse</button>
+          <button className={mode === 'check' ? 'on' : ''} style={mode === 'check' ? { background: 'var(--white)', color: 'var(--navy)' } : { color: '#fff' }} onClick={() => setMode('check')}><Icon name="comment" size={16} />Check</button></div>
         <button className="row small medium" style={{ color: '#fff', gap: 6, padding: '0 6px' }} onClick={() => setSheet(true)}><Icon name="comment" size={18} />{checks.length}</button>
         <button style={{ background: 'var(--pink)', color: '#fff', borderRadius: 999, padding: 12, display: 'flex' }} onClick={() => setMode('voice')} aria-label="Talk"><Icon name="mic" size={20} /></button>
       </div>
@@ -227,7 +233,7 @@ function Thread({ check: c, session, team, onBack, onChanged, index, total, onSt
           {(['open', 'in_progress', 'in_review', 'cleared'] as CheckStatus[]).map(s => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></div>
         <div className="field grow"><label>Assignee</label><input value={assignee} onChange={e => setAssignee(e.target.value)} onBlur={() => assignee !== (c.assignee ?? '') && set({ assignee: assignee || null })} placeholder="Unassigned" /></div>
       </div> : <div><Chip status={c.status} /></div>}
-      <div className="note" style={{ background: '#fff', border: '1px solid var(--hairline)', alignItems: 'flex-start' }}><Icon name={c.device === 'Mobile' ? 'mobile' : 'desktop'} size={18} />
+      <div className="note" style={{ background: 'var(--white)', border: '1px solid var(--hairline)', alignItems: 'flex-start' }}><Icon name={c.device === 'Mobile' ? 'mobile' : 'desktop'} size={18} />
         <div className="col caption"><span>{c.page_path ?? '/'}{c.selector ? '  ·  ' + c.selector.split(' ').slice(-2).join(' ') : ''}</span><span className="muted">{c.device} · {c.viewport} · Version {c.version}</span></div></div>
       <span className="eyebrow">Replies</span>
       {(c.replies ?? []).length === 0 && <span className="small muted">No replies yet.</span>}
@@ -285,7 +291,6 @@ function Launch({ flight, checks, approvals, session, team, onClose, onFlight, o
 
 function Share({ flight, onClose, onFlight, toast }: { flight: Flight; onClose: () => void; onFlight: (p: Partial<Flight>) => Promise<void>; toast: (m: string) => void }) {
   const link = `${window.location.origin}/f/${flight.share_slug}`;
-  const snippet = `<script src="${window.location.origin}/snippet.js" defer></script>`;
   const copy = async (t: string, m: string) => { await navigator.clipboard.writeText(t); toast(m); };
   return (
     <aside className="side" data-no-dust>
@@ -295,10 +300,6 @@ function Share({ flight, onClose, onFlight, toast }: { flight: Flight; onClose: 
       <div className="row" style={{ gap: 12 }}><Icon name="comment" size={18} /><div className="col grow"><span className="small medium">Pause guest checks</span><span className="caption muted">Your crew can still add checks and replies</span></div>
         <button className={`switch ${flight.guests_paused ? 'on' : ''}`} onClick={() => onFlight({ guests_paused: !flight.guests_paused })} aria-label="Pause guest checks" /></div>
       <div className="field"><label>Launch window</label><input type="date" value={flight.deadline ?? ''} onChange={e => onFlight({ deadline: e.target.value || null })} /></div>
-      <span className="eyebrow">Preflight snippet</span>
-      <span className="small muted">Add this to the site (for Shopify, paste it before &lt;/head&gt; in theme.liquid on the draft theme). Checks then pin to real elements, follow scrolling and work across pages.</span>
-      <pre className="caption" style={{ background: 'var(--navy)', color: 'var(--dusty-pink)', padding: 12, borderRadius: 8, whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0 }}>{snippet}</pre>
-      <button className="btn secondary sm" style={{ alignSelf: 'flex-start' }} onClick={() => copy(snippet, 'Snippet copied')}>Copy snippet</button>
     </aside>
   );
 }
