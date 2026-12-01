@@ -32,7 +32,7 @@ export default function Composer({ me, label, autoRecord, canTeam, style, onCanc
       <Wave levels={r.levels} />
       <div className="live"><div className="eyebrow" style={{ color: 'var(--plum-300)', marginBottom: 4 }}>Live transcript</div>{r.transcript || 'Listening…'}</div>
       <div className="row"><button className="btn sm" style={{ border: '1px solid var(--plum-300)', color: '#fff' }} onClick={() => { r.reset(); onCancel?.(); }}>Discard</button><span className="spacer" />
-        <button className="btn sm" style={{ background: '#fff', color: 'var(--navy)' }} onClick={r.stop}><Icon name="stop" size={14} />Stop and attach</button></div>
+        <button className="btn sm" style={{ background: 'var(--white)', color: 'var(--navy)' }} onClick={r.stop}><Icon name="stop" size={14} />Stop and attach</button></div>
     </div>
   );
 

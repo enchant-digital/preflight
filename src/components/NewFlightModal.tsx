@@ -3,8 +3,8 @@ import { createClient, createFlight, uploadFile } from '../lib/api';
 import type { Client, Flight } from '../lib/types';
 import { Icon } from './ui';
 
-export default function NewFlightModal({ clients, defaultClient, onClose, onCreated }:
-  { clients: Client[]; defaultClient?: string; onClose: () => void; onCreated: (f: Flight) => void }) {
+export default function NewFlightModal({ clients, defaultClient, workspaceId, onClose, onCreated }:
+  { clients: Client[]; defaultClient?: string; workspaceId: string; onClose: () => void; onCreated: (f: Flight) => void }) {
   const [kind, setKind] = useState<'website' | 'upload'>('website');
   const [url, setUrl] = useState(''); const [title, setTitle] = useState('');
   const [clientId, setClientId] = useState(defaultClient ?? clients[0]?.id ?? '__new');
@@ -17,7 +17,7 @@ export default function NewFlightModal({ clients, defaultClient, onClose, onCrea
     e.preventDefault(); setErr(null); setBusy(true);
     try {
       let cid = clientId;
-      if (cid === '__new') { if (!newClient.trim()) throw new Error('Name the client.'); cid = (await createClient(newClient.trim(), kind === 'website' ? url : undefined)).id; }
+      if (cid === '__new') { if (!newClient.trim()) throw new Error('Name the client.'); cid = (await createClient(newClient.trim(), kind === 'website' ? url : undefined, workspaceId)).id; }
       let fileUrl: string | null = null;
       if (kind === 'upload') { if (!file) throw new Error('Choose a file to upload.'); fileUrl = await uploadFile(file, 'uploads', file.name.split('.').pop() || 'bin'); }
       let u = url.trim(); if (kind === 'website') { if (!u) throw new Error('Add the site URL.'); if (!/^https?:\/\//.test(u)) u = 'https://' + u; }
@@ -55,7 +55,7 @@ export default function NewFlightModal({ clients, defaultClient, onClose, onCrea
           <div className="field grow"><label>Flight name</label><input value={title} onChange={e => setTitle(e.target.value)} placeholder="Homepage redesign" /></div>
         </div>
         <div className="field"><label>Launch window</label><input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} /></div>
-        {kind === 'website' && <div className="note"><Icon name="link" size={18} /><span className="grow muted">Pinned checks need the Preflight snippet on the site (add it to a Shopify draft theme). Without it you can still leave checks on the screen.</span></div>}
+        {kind === 'website' && <div className="note"><Icon name="check" size={18} /><span className="grow muted">Works with any site, including Shopify draft themes and password-free staging links. Nothing to install.</span></div>}
         {err && <span className="small" style={{ color: 'var(--plum)' }}>{err}</span>}
         <div className="row" style={{ gap: 12 }}><span className="spacer" />
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>

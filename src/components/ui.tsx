@@ -53,7 +53,7 @@ export function Lockup({ dark = false }: { dark?: boolean }) {
   );
 }
 
-const AV_COLOURS = ['#5D2E91', '#160F2A', '#CF57F2', '#A080BE', '#2F8F5B'];
+const AV_COLOURS = ['#5D2E91', '#543CA2', '#CF57F2', '#A080BE', '#2F8F5B'];
 export function Avatar({ name, size = '' }: { name: string; size?: '' | 'sm' | 'lg' }) {
   const c = AV_COLOURS[[...name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % AV_COLOURS.length];
   return <span className={`avatar ${size}`} style={{ background: c }} title={name}>{initials(name)}</span>;
@@ -89,4 +89,19 @@ export function useToast() {
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 2600); return () => clearTimeout(t); }, [msg]);
   return { toast: setMsg, node: msg ? <div className="toast">{msg}</div> : null };
+}
+
+// Dark side / light side of the Force toggle
+const Moon = () => <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path d="M38 30C35.5 31.3 32.7 32 29.7 32C20.4 32 12.8 24.4 12.8 15C12.8 12 13.5 9.2 14.8 6.8C8.5 9.6 4 15.9 4 23.3C4 33.6 12.4 42 22.7 42C30.1 42 36.4 37.5 38 30Z" fill="none" stroke="currentColor" strokeWidth="2.5" /><path d="M34 6C34.3 10 35 10.7 39 11C35 11.3 34.3 12 34 16C33.7 12 33 11.3 29 11C33 10.7 33.7 10 34 6Z" fill="#CF57F2" /></svg>;
+const Sun = () => <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="8" fill="none" stroke="currentColor" strokeWidth="2.5" /><path d="M24 4V10M24 38V44M4 24H10M38 24H44M10 10L14 14M34 34L38 38M10 38L14 34M34 14L38 10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" /></svg>;
+export function ThemeToggle({ theme, onToggle }: { theme: 'light' | 'dark'; onToggle: () => void }) {
+  const dark = theme === 'dark';
+  return (
+    <button className="theme-toggle" onClick={onToggle} data-no-dust
+      title={dark ? 'Return to the light side. It’s brighter here.' : 'Come to the dark side. We have cookies.'}
+      aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
+      <span className="knob" style={{ color: dark ? '#FFD86B' : 'var(--plum)' }}>{dark ? <Sun /> : <Moon />}</span>
+      <span className="lbl">{dark ? 'Return to the light side' : 'Join the dark side'}</span>
+    </button>
+  );
 }

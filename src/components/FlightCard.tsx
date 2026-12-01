@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Flight } from '../lib/types';
-import { ago } from '../lib/api';
+import { ago, viewUrl } from '../lib/api';
 import { Chip, Icon } from './ui';
 
 // Card thumbnail is a live, scaled-down preview of the page (lazy-loaded when visible).
@@ -18,7 +18,7 @@ export default function FlightCard({ f }: { f: Flight }) {
   return (
     <Link to={`/flights/${f.id}`} className="fcard">
       <div className="thumb" ref={ref}>
-        {f.kind === 'website' && visible && f.url && <iframe src={f.url} title="" loading="lazy" tabIndex={-1} sandbox="allow-same-origin allow-scripts" style={{ transform: `scale(${scale})` }} />}
+        {f.kind === 'website' && visible && f.url && <iframe src={viewUrl(f.url)} title="" loading="lazy" tabIndex={-1} sandbox="allow-same-origin allow-scripts" style={{ transform: `scale(${scale})` }} />}
         {f.kind === 'upload' && f.file_url && (f.file_type?.startsWith('image') ? <img src={f.file_url} alt="" /> :
           <div className="row" style={{ height: '100%', justifyContent: 'center', color: 'var(--plum)' }}><Icon name="image" size={40} /></div>)}
         <div className="shade" /><span className="url">{label}</span>
