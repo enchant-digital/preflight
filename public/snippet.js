@@ -9,7 +9,8 @@
   window.__preflight = true;
   var mode = 'browse', hl = null, tag = null;
   var send = function (m) { m.pf = 1; window.parent.postMessage(m, '*'); };
-  var state = function () { return { path: location.pathname + location.search, scrollX: window.scrollX, scrollY: window.scrollY, w: innerWidth, h: document.documentElement.scrollHeight }; };
+  var realPath = function () { try { if (window.__pfRealUrl) { var r = new URL(window.__pfRealUrl); return r.pathname + r.search; } } catch (_) {} return location.pathname + location.search; };
+  var state = function () { return { path: realPath(), scrollX: window.scrollX, scrollY: window.scrollY, w: innerWidth, h: document.documentElement.scrollHeight }; };
 
   function selector(el) {
     if (!el || el.nodeType !== 1) return '';
@@ -58,7 +59,7 @@
     if (mode === 'browse') return;
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
     var el = target(e), r = el.getBoundingClientRect();
-    send({ type: 'pick', voice: mode === 'voice', x: e.pageX, y: e.pageY, selector: selector(el), path: location.pathname + location.search,
+    send({ type: 'pick', voice: mode === 'voice', x: e.pageX, y: e.pageY, selector: selector(el), path: realPath(),
       rect: { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } });
     hide();
   }, true);
