@@ -69,8 +69,12 @@ export default function NewFlightModal({ clients, defaultClient, workspaceId, on
         {cuUrl.trim() && hasCu === false && <div className="field"><label>ClickUp API token</label>
           <input type="password" value={cuToken} onChange={e => setCuToken(e.target.value)} placeholder="pk_…" autoComplete="off" />
           <span className="caption muted">One-time setup for your workspace. In ClickUp: avatar → Settings → Apps → API Token. Stored encrypted.</span></div>}
-        {cuUrl.trim() && <span className="caption muted" style={{ marginTop: -10 }}>Checks, voice notes, replies and approvals will be posted to this task’s activity.</span>}
-        {kind === 'website' && <div className="note"><Icon name="check" size={18} /><span className="grow muted">Works with any site, including Shopify draft themes and password-free staging links. Nothing to install.</span></div>}
+        <div className="note" style={{ alignItems: 'flex-start' }}><Icon name="check" size={18} />
+          <div className="col grow" style={{ gap: 6 }}>
+            <span className="small medium">{cuUrl.trim() ? 'This flight will report to ClickUp.' : 'Why add a ClickUp task?'}</span>
+            <span className="caption muted">Each flight links to its own task, so the team never has to chase feedback. The flight link, every client check, voice note (with its transcript), reply and Go / No-go is posted straight into the task’s activity.</span>
+            {kind === 'website' && <span className="caption muted">Works with any site, including Shopify draft themes. Nothing to install.</span>}
+          </div></div>
         {err && <span className="small" style={{ color: 'var(--plum)' }}>{err}</span>}
         <div className="row" style={{ gap: 12 }}><span className="spacer" />
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
