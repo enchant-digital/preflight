@@ -42,7 +42,7 @@ export default function Composer({ me, label, autoRecord, canTeam, style, onCanc
         {onCancel && <button className="icon-btn" onClick={onCancel} aria-label="Cancel"><Icon name="close" size={14} /></button>}</div>}
       <textarea autoFocus={!autoRecord} value={body} onChange={e => setBody(e.target.value)} placeholder={compact ? 'Reply, or record a voice note…' : 'Describe the change…'}
         onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) post(); }} style={compact ? { border: '1px solid var(--hairline)', borderRadius: 10, padding: 10, minHeight: 56, outline: 'none', resize: 'none' } : undefined} />
-      {audioUrl && <div className="col" style={{ gap: 6 }}><audio src={audioUrl} controls style={{ width: '100%', height: 36 }} />{r.transcript && <span className="caption muted">“{r.transcript}”</span>}</div>}
+      {audioUrl && <div className="col" style={{ gap: 6 }}><audio src={audioUrl} controls style={{ width: '100%', height: 36 }} />{r.transcribing ? <span className="caption muted">Transcribing on your device…</span> : r.transcript && <span className="caption muted">“{r.transcript}”</span>}</div>}
       {r.error && <span className="caption" style={{ color: 'var(--plum)' }}>{r.error}</span>}
       {file && <div className="note" style={{ padding: '6px 10px' }}><Icon name="image" size={16} /><span className="caption grow">{file.name}</span><button className="icon-btn" onClick={() => setFile(null)}><Icon name="close" size={12} /></button></div>}
       {err && <span className="caption" style={{ color: 'var(--plum)' }}>{err}</span>}
@@ -52,7 +52,7 @@ export default function Composer({ me, label, autoRecord, canTeam, style, onCanc
         <input ref={fileRef} type="file" hidden onChange={e => setFile(e.target.files?.[0] ?? null)} />
         {canTeam && <button className="row caption muted" style={{ gap: 4, padding: 6 }} onClick={() => setTeam(!team)} title="Who can see this"><Icon name={team ? 'lock' : 'eye'} size={14} />{team ? 'Team only' : 'Everyone'}</button>}
         <span className="spacer" />
-        <button className="btn primary sm" onClick={post} disabled={busy}>{busy ? 'Posting…' : compact ? 'Reply' : 'Post check'}</button>
+        <button className="btn primary sm" onClick={post} disabled={busy || r.transcribing}>{busy ? 'Posting…' : compact ? 'Reply' : 'Post check'}</button>
       </div>
     </div>
   );

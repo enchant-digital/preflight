@@ -1,7 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createClient, createFlight, uploadFile } from '../lib/api';
 import type { Client, Flight } from '../lib/types';
 import { Icon } from './ui';
+import { parseClickUp } from './ClickUpPanel';
+import { supabase } from '../lib/supabase';
 
 export default function NewFlightModal({ clients, defaultClient, workspaceId, onClose, onCreated }:
   { clients: Client[]; defaultClient?: string; workspaceId: string; onClose: () => void; onCreated: (f: Flight) => void }) {
@@ -10,6 +12,8 @@ export default function NewFlightModal({ clients, defaultClient, workspaceId, on
   const [clientId, setClientId] = useState(defaultClient ?? clients[0]?.id ?? '__new');
   const [newClient, setNewClient] = useState(''); const [file, setFile] = useState<File | null>(null);
   const [deadline, setDeadline] = useState(() => { const d = new Date(Date.now() + 3 * 86400000); return d.toISOString().slice(0, 10); });
+  const [cuUrl, setCuUrl] = useState(''); const [cuToken, setCuToken] = useState(''); const [hasCu, setHasCu] = useState<boolean | null>(null);
+  useEffect(() => { supabase.rpc('has_clickup', { p_ws: workspaceId }).then(({ data }) => setHasCu(!!data)); }, [workspaceId]);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -21,7 +25,11 @@ export default function NewFlightModal({ clients, defaultClient, workspaceId, on
       let fileUrl: string | null = null;
       if (kind === 'upload') { if (!file) throw new Error('Choose a file to upload.'); fileUrl = await uploadFile(file, 'uploads', file.name.split('.').pop() || 'bin'); }
       let u = url.trim(); if (kind === 'website') { if (!u) throw new Error('Add the site URL.'); if (!/^https?:\/\//.test(u)) u = 'https://' + u; }
-      const f = await createFlight({ client_id: cid, kind, title: title.trim() || (kind === 'website' ? new URL(u).hostname : file!.name), url: kind === 'website' ? u : null, file_url: fileUrl, file_type: file?.type ?? null, deadline });
+      const cu = cuUrl.trim() ? parseClickUp(cuUrl) : null;
+      if (cuUrl.trim() && !cu) throw new Error('That doesn’t look like a ClickUp task link.');
+      if (cu && !hasCu) { if (!cuToken.trim()) throw new Error('Add your ClickUp API token to link the task.'); const { error } = await supabase.rpc('set_clickup_token', { p_ws: workspaceId, p_token: cuToken.trim() }); if (error) throw error; }
+      const f = await createFlight({ client_id: cid, kind, title: title.trim() || (kind === 'website' ? new URL(u).hostname : file!.name), url: kind === 'website' ? u : null, file_url: fileUrl, file_type: file?.type ?? null, deadline,
+        ...(cu ? { clickup_task_id: cu.id, clickup_team_id: cu.team, clickup_task_url: cuUrl.trim() } : {}) });
       onCreated(f);
     } catch (e: any) { setErr(e.message ?? 'Could not start the flight.'); } finally { setBusy(false); }
   }
@@ -54,7 +62,14 @@ export default function NewFlightModal({ clients, defaultClient, workspaceId, on
           </div>
           <div className="field grow"><label>Flight name</label><input value={title} onChange={e => setTitle(e.target.value)} placeholder="Homepage redesign" /></div>
         </div>
-        <div className="field"><label>Launch window</label><input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} /></div>
+        <div className="row" style={{ gap: 24, alignItems: 'flex-start' }}>
+          <div className="field grow"><label>Launch window</label><input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} /></div>
+          <div className="field grow"><label>ClickUp task (optional)</label><input value={cuUrl} onChange={e => setCuUrl(e.target.value)} placeholder="https://app.clickup.com/t/…" /></div>
+        </div>
+        {cuUrl.trim() && hasCu === false && <div className="field"><label>ClickUp API token</label>
+          <input type="password" value={cuToken} onChange={e => setCuToken(e.target.value)} placeholder="pk_…" autoComplete="off" />
+          <span className="caption muted">One-time setup for your workspace. In ClickUp: avatar → Settings → Apps → API Token. Stored encrypted.</span></div>}
+        {cuUrl.trim() && <span className="caption muted" style={{ marginTop: -10 }}>Checks, voice notes, replies and approvals will be posted to this task’s activity.</span>}
         {kind === 'website' && <div className="note"><Icon name="check" size={18} /><span className="grow muted">Works with any site, including Shopify draft themes and password-free staging links. Nothing to install.</span></div>}
         {err && <span className="small" style={{ color: 'var(--plum)' }}>{err}</span>}
         <div className="row" style={{ gap: 12 }}><span className="spacer" />
