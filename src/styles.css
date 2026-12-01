@@ -216,7 +216,11 @@ h3 { font-size:22px; line-height:1.2; }
   .topbar { padding:0 12px; gap:8px; } .topbar .hide-m { display:none; }
   .composer { left:12px !important; right:12px; width:auto; top:auto !important; bottom:96px; position:fixed; }
   .mbar { display:flex !important; }
-  .hint { bottom:96px; }
+  .hint { display:none; }
+  .toast { bottom:100px; max-width:calc(100% - 32px); text-align:center; }
+  .side { padding-bottom:48px; }
+  .topbar .m-icon .lbl-m { display:none; } .topbar .m-icon { padding:8px; }
+  .banner { top:8px; font-size:12px; }
 }
 .mbar { display:none; position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; border-radius:999px; padding:8px; gap:10px; align-items:center; z-index:50; box-shadow:var(--shadow); }
 @media (prefers-reduced-motion: reduce) { .stardust { display:none; } * { transition:none !important; } }
