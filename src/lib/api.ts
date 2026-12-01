@@ -7,8 +7,8 @@ const must = <T,>(r: { data: T | null; error: any }): T => { if (r.error) throw 
 export async function listClients(): Promise<Client[]> {
   return must(await supabase.from('clients').select('*').order('name'));
 }
-export async function createClient(name: string, website?: string): Promise<Client> {
-  return must(await supabase.from('clients').insert({ name, website: website || null }).select().single());
+export async function createClient(name: string, website: string | undefined, workspaceId: string): Promise<Client> {
+  return must(await supabase.from('clients').insert({ name, website: website || null, workspace_id: workspaceId }).select().single());
 }
 export async function listFlights(): Promise<Flight[]> {
   const flights: Flight[] = must(await supabase.from('flights').select('*').order('updated_at', { ascending: false }));
@@ -138,3 +138,6 @@ export function demoSession(me = 'You'): FlightSession {
     subscribe(fn) { listeners.add(fn); return () => { listeners.delete(fn); }; },
   };
 }
+
+// Load client sites through Preflight's proxy so any site can be reviewed (no snippet needed)
+export const viewUrl = (url: string | null) => !url ? '' : url.startsWith('/') ? url : `/view?url=${encodeURIComponent(url)}`;

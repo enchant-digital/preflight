@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase, TEAM_DOMAIN } from './supabase';
+import { supabase } from './supabase';
 
 type Auth = { session: Session | null; loading: boolean; name: string; email: string; isTeam: boolean; signOut: () => Promise<void> };
 const Ctx = createContext<Auth>({ session: null, loading: true, name: '', email: '', isTeam: false, signOut: async () => {} });
@@ -15,7 +15,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const email = session?.user.email ?? '';
   const name = (session?.user.user_metadata?.full_name as string) || email.split('@')[0] || '';
-  const isTeam = email.toLowerCase().endsWith('@' + TEAM_DOMAIN);
+  const isTeam = !!session;
   return <Ctx.Provider value={{ session, loading, name, email, isTeam, signOut: async () => { await supabase.auth.signOut(); } }}>{children}</Ctx.Provider>;
 }
 export const useAuth = () => useContext(Ctx);
