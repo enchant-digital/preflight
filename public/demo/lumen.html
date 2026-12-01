@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Lumen · Demo store for Preflight</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500&family=Source+Serif+4:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<script src="/snippet.js" defer></script>
+<style>
+*{box-sizing:border-box;margin:0}body{font-family:"Plus Jakarta Sans",sans-serif;background:#FAF5F0;color:#0F0A1B}
+.bar{background:#2B2420;color:#fff;text-align:center;font-size:12px;padding:9px}
+nav{display:flex;align-items:center;gap:28px;padding:20px 48px;font-size:14px;font-weight:500}
+nav .logo{flex:1;text-align:center;font-family:"Source Serif 4",serif;font-size:28px;letter-spacing:.2em}
+.hero{display:flex;min-height:480px}
+.hero .copy{flex:1;background:#4A3A33;color:#fff;padding:64px;display:flex;flex-direction:column;justify-content:center;gap:18px}
+.hero h1{font-family:"Source Serif 4",serif;font-weight:400;font-size:52px;line-height:1.05;letter-spacing:-.03em;max-width:460px}
+.hero em{font-family:"Source Serif 4",serif;font-size:17px}
+.hero .img{flex:1;background:linear-gradient(135deg,#DBCCBF,#B39E94)}
+.btn{display:inline-block;background:#F4EDE6;color:#0F0A1B;padding:12px 24px;border-radius:999px;font-size:14px;font-weight:500;text-decoration:none;width:max-content}
+section.products{padding:56px 48px}h2{font-family:"Source Serif 4",serif;font-weight:400;font-size:32px;margin-bottom:24px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.card .im{aspect-ratio:1;background:#E9E0D8;margin-bottom:10px}.card p{font-size:14px}
+section.story{display:flex;gap:48px;padding:72px 48px;background:#EFE5DE;align-items:center}.story .im{flex:1;aspect-ratio:4/3;background:#D9C8BC}.story .t{flex:1;display:flex;flex-direction:column;gap:16px}
+.story h2{margin:0}
+section.reviews{padding:72px 48px;text-align:center}.quotes{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:24px}.quotes div{background:#fff;padding:24px;font-family:"Source Serif 4",serif;font-size:18px;font-style:italic}
+footer{background:#2B2420;color:#EFE5DE;padding:48px;display:flex;gap:48px;font-size:14px}footer div{flex:1}
+@media(max-width:700px){nav{padding:14px 20px;gap:14px}nav .hide{display:none}.hero{flex-direction:column}.hero .copy{padding:36px 24px}.hero h1{font-size:36px}.hero .img{min-height:220px}
+.grid{grid-template-columns:repeat(2,1fr)}section.products,section.reviews{padding:32px 20px}section.story{flex-direction:column;padding:40px 20px}.quotes{grid-template-columns:1fr}footer{flex-direction:column;padding:32px 20px}}
+</style>
+</head>
+<body>
+<div class="bar">Free UK delivery over £40 · New: Barrier Repair Serum</div>
+<nav><a class="hide">Shop</a><a class="hide">Skin quiz</a><a class="hide">Our story</a><div class="logo">LUMEN</div><a class="hide">Search</a><a>Bag (0)</a></nav>
+<section class="hero"><div class="copy"><em>Our promise to you</em><h1>Love it, or your money back.</h1><p>Gentle, clinically tested skincare. Try any full-size product for 30 days.</p><a class="btn" href="#">Shop bestsellers</a></div><div class="img"></div></section>
+<section class="products"><h2>Bestsellers</h2><div class="grid">
+<div class="card"><div class="im"></div><p><b>Barrier Repair Serum</b></p><p>£32</p></div><div class="card"><div class="im"></div><p><b>Daily Gel Cleanser</b></p><p>£18</p></div>
+<div class="card"><div class="im"></div><p><b>Soft Focus SPF 50</b></p><p>£26</p></div><div class="card"><div class="im"></div><p><b>Overnight Recovery Balm</b></p><p>£34</p></div></div></section>
+<section class="story"><div class="im"></div><div class="t"><h2>Made for sensitive skin.</h2><p>Every Lumen formula is dermatologist developed and fragrance free, so it’s kind to skin at every stage.</p><a class="btn" href="#" style="background:#4A3A33;color:#fff">Read our story</a></div></section>
+<section class="reviews"><h2>Loved by 40,000 customers</h2><div class="quotes"><div>“My skin has never felt calmer.”</div><div>“The serum is a game changer.”</div><div>“Finally, SPF that doesn’t sting.”</div></div></section>
+<footer><div><b>LUMEN</b><p>Demo store for Preflight by Enchant.</p></div><div>Shop<br>Skin quiz<br>Gift cards</div><div>Help<br>Delivery<br>Returns</div></footer>
+</body></html>
