@@ -5,6 +5,7 @@ export type Flight = {
   url: string | null; file_url: string | null; file_type: string | null;
   status: FlightStatus; deadline: string | null; version: number; share_slug: string;
   guests_paused: boolean; created_at: string; updated_at: string;
+  clickup_task_id?: string | null; clickup_team_id?: string | null; clickup_task_url?: string | null;
   check_count?: number; open_count?: number;
 };
 export type CheckStatus = 'open' | 'in_progress' | 'in_review' | 'cleared';

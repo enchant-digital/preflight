@@ -59,8 +59,29 @@ export function useRecorder(maxSeconds = 120) {
     } catch (e: any) { setError(e?.message?.includes('Permission') ? 'Microphone access was blocked.' : 'Could not start the microphone.'); cleanup(); }
   }
   function stop() { if (rec.current && rec.current.state !== 'inactive') rec.current.stop(); setRecording(false); }
+  // Browsers without live speech recognition (Firefox, some Safari): transcribe on-device after recording.
+  const [transcribing, setTranscribing] = useState(false);
+  useEffect(() => {
+    if (!blob || finalText.current.trim()) return;
+    let cancelled = false; setTranscribing(true);
+    transcribeBlob(blob).then(t => { if (!cancelled && t) setTranscript(t); }).catch(() => {}).finally(() => !cancelled && setTranscribing(false));
+    return () => { cancelled = true; };
+  }, [blob]);
   function reset() { cleanup(); setRecording(false); setBlob(null); setSeconds(0); setLevels([]); setTranscript(''); }
-  return { recording, seconds, levels, transcript, blob, error, start, stop, reset };
+  return { recording, seconds, levels, transcript, blob, error, start, stop, reset, transcribing };
 }
 
 export const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// On-device Whisper (runs in the browser, nothing leaves the device). Loaded only when needed (~40 MB, cached after first use).
+let asr: Promise<any> | null = null;
+const TRANSFORMERS_CDN = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2';
+export async function transcribeBlob(blob: Blob): Promise<string> {
+  const ctx = new AudioContext({ sampleRate: 16000 });
+  const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
+  const data = audio.getChannelData(0); ctx.close();
+  if (!asr) asr = import(/* @vite-ignore */ TRANSFORMERS_CDN).then((m: any) => m.pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny.en'));
+  const pipe = await asr;
+  const out = await pipe(data, { chunk_length_s: 30, stride_length_s: 5 });
+  return (Array.isArray(out) ? out.map((o: any) => o.text).join(' ') : out.text || '').trim();
+}
