@@ -9,7 +9,7 @@ export function DotsMenu({ items, light }: { items: { label: string; icon: strin
   const [open, setOpen] = useState(false); const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!open) return; const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, [open]);
   return (
-    <div className="dots" ref={ref} onClick={e => { e.preventDefault(); e.stopPropagation(); }} data-no-dust>
+    <div className={`dots${open ? ' open' : ''}`} ref={ref} onClick={e => { e.preventDefault(); e.stopPropagation(); }} data-no-dust>
       <button className={`dots-btn ${light ? 'light' : ''}`} aria-label="More actions" onClick={() => setOpen(!open)}><Icon name="more" size={18} /></button>
       {open && <div className="menu" role="menu">
         {items.map(i => <button key={i.label} role="menuitem" className={i.danger ? 'danger' : ''} onClick={() => { setOpen(false); i.onClick(); }}><Icon name={i.icon} size={16} />{i.label}</button>)}
