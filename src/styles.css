@@ -243,3 +243,12 @@ h3 { font-size:22px; line-height:1.2; }
 @media (hover:none) { .fcard .card-dots { opacity:1; } }
 .nav-row { position:relative; } .nav-row .dots { position:absolute; right:4px; top:50%; transform:translateY(-50%); opacity:0; }
 .nav-row:hover .dots, .nav-row .dots:focus-within { opacity:1; } .nav-row:hover .count { visibility:hidden; }
+
+/* keep an open ⋯ menu above neighbouring rows and cards */
+.dots.open { z-index:90; }
+.nav-row:has(.dots.open), .fcard:has(.dots.open) { z-index:60; }
+.nav-row .dots.open { opacity:1; }
+.nav-row:has(.dots.open) .count { visibility:hidden; }
+.fcard .card-dots:has(.dots.open) { opacity:1; }
+.menu { isolation:isolate; }
+.fcard:has(.dots.open) { overflow:visible; }
