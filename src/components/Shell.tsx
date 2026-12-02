@@ -7,6 +7,7 @@ import { Avatar, Icon, Lockup, ThemeToggle } from './ui';
 import { useTheme } from '../lib/theme';
 import NewFlightModal from './NewFlightModal';
 import TeamModal from './TeamModal';
+import { DotsMenu, useClientActions } from './Manage';
 import { supabase } from '../lib/supabase';
 
 type Workspace = { id: string; name: string; role: string };
@@ -28,6 +29,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     setWorkspace(list.find(w => w.id === saved) ?? list[0] ?? null);
     await refresh();
   })().catch(() => setLoading(false)); }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clientActions = useClientActions(refresh, () => nav('/'));
   const openChecks = flights.reduce((a, f) => a + (f.open_count ?? 0), 0);
 
   return (
@@ -48,8 +50,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <button className="icon-btn" title="New client" onClick={() => setNewFor(null)}><Icon name="plus" size={16} /></button>
           </div>
           {clients.map(c => (
-            <NavLink key={c.id} to={`/clients/${c.id}`} className="nav-item"><Icon name="folder" size={18} />{c.name}
-              <span className="count">{flights.filter(f => f.client_id === c.id && f.status !== 'cleared').length}</span></NavLink>
+            <div key={c.id} className="nav-row">
+              <NavLink to={`/clients/${c.id}`} className="nav-item"><Icon name="folder" size={18} />{c.name}
+                <span className="count">{flights.filter(f => f.client_id === c.id && f.status !== 'cleared').length}</span></NavLink>
+              <DotsMenu items={clientActions.items(c, flights.filter(f => f.client_id === c.id).length)} />
+            </div>
           ))}
           {!loading && clients.length === 0 && <span className="small muted" style={{ padding: '4px 12px' }}>No clients yet.</span>}
           <div className="spacer" />
@@ -68,6 +73,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <NavLink to="/archive" className={({ isActive }) => isActive ? 'on' : ''}><Icon name="check" size={22} />Cleared</NavLink>
         <button onClick={async () => { await signOut(); nav('/signin'); }}><Icon name="logout" size={22} />Sign out</button>
       </nav>
+      {clientActions.node}
       {team && workspace && <TeamModal workspace={workspace} onClose={() => setTeam(false)} onRenamed={n => setWorkspace({ ...workspace, name: n })} />}
       {newFor !== undefined && workspace && <NewFlightModal clients={clients} workspaceId={workspace.id} defaultClient={newFor ?? undefined} onClose={() => setNewFor(undefined)}
         onCreated={async (f) => { setNewFor(undefined); await refresh(); nav(`/flights/${f.id}`); }} />}

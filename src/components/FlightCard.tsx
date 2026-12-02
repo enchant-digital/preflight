@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import type { Flight } from '../lib/types';
 import { ago, viewUrl } from '../lib/api';
 import { Chip, Icon } from './ui';
+import { DotsMenu } from './Manage';
 
 // Card thumbnail is a live, scaled-down preview of the page (lazy-loaded when visible).
-export default function FlightCard({ f }: { f: Flight }) {
+export default function FlightCard({ f, menu }: { f: Flight; menu?: { label: string; icon: string; danger?: boolean; onClick: () => void }[] }) {
   const ref = useRef<HTMLDivElement>(null); const [visible, setVisible] = useState(false); const [scale, setScale] = useState(0.26);
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -17,6 +18,7 @@ export default function FlightCard({ f }: { f: Flight }) {
   const status = f.status === 'cleared' ? 'cleared' : f.status === 'changes' ? 'changes' : 'in_review';
   return (
     <Link to={`/flights/${f.id}`} className="fcard">
+      {menu && <div className="card-dots"><DotsMenu items={menu} light /></div>}
       <div className="thumb" ref={ref}>
         {f.kind === 'website' && visible && f.url && <iframe src={viewUrl(f.url)} title="" loading="lazy" tabIndex={-1} sandbox="allow-same-origin allow-scripts" style={{ transform: `scale(${scale})` }} />}
         {f.kind === 'upload' && f.file_url && (f.file_type?.startsWith('image') ? <img src={f.file_url} alt="" /> :

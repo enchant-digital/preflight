@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState } from 'react';
+import { deleteClient, deleteFlight, updateClient, updateFlight } from '../lib/api';
+import type { Client, Flight } from '../lib/types';
+import { Icon } from './ui';
+import { parseClickUp } from './ClickUpPanel';
+
+// ⋯ menu
+export function DotsMenu({ items, light }: { items: { label: string; icon: string; danger?: boolean; onClick: () => void }[]; light?: boolean }) {
+  const [open, setOpen] = useState(false); const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!open) return; const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, [open]);
+  return (
+    <div className="dots" ref={ref} onClick={e => { e.preventDefault(); e.stopPropagation(); }} data-no-dust>
+      <button className={`dots-btn ${light ? 'light' : ''}`} aria-label="More actions" onClick={() => setOpen(!open)}><Icon name="more" size={18} /></button>
+      {open && <div className="menu" role="menu">
+        {items.map(i => <button key={i.label} role="menuitem" className={i.danger ? 'danger' : ''} onClick={() => { setOpen(false); i.onClick(); }}><Icon name={i.icon} size={16} />{i.label}</button>)}
+      </div>}
+    </div>
+  );
+}
+
+export function ConfirmModal({ title, body, confirmLabel, typeToConfirm, onCancel, onConfirm }:
+  { title: string; body: string; confirmLabel: string; typeToConfirm?: string; onCancel: () => void; onConfirm: () => Promise<void> }) {
+  const [typed, setTyped] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const ok = !typeToConfirm || typed.trim().toLowerCase() === typeToConfirm.trim().toLowerCase();
+  return (
+    <div className="scrim" onMouseDown={e => e.target === e.currentTarget && onCancel()}>
+      <div className="modal" style={{ width: 460 }} data-no-dust>
+        <h2>{title}</h2>
+        <span className="muted">{body}</span>
+        {typeToConfirm && <div className="field"><label>Type “{typeToConfirm}” to confirm</label><input value={typed} onChange={e => setTyped(e.target.value)} autoFocus /></div>}
+        {err && <span className="small" style={{ color: 'var(--plum)' }}>{err}</span>}
+        <div className="row" style={{ gap: 12 }}><span className="spacer" />
+          <button className="btn ghost" onClick={onCancel}>Cancel</button>
+          <button className="btn danger" disabled={!ok || busy} onClick={async () => { setBusy(true); try { await onConfirm(); } catch (e: any) { setErr(e.message); setBusy(false); } }}>{busy ? 'Deleting…' : confirmLabel}</button></div>
+      </div>
+    </div>
+  );
+}
+
+export function EditFlightModal({ flight, clients, onClose, onSaved }: { flight: Flight; clients: Client[]; onClose: () => void; onSaved: (f: Flight) => void }) {
+  const [title, setTitle] = useState(flight.title); const [url, setUrl] = useState(flight.url ?? '');
+  const [clientId, setClientId] = useState(flight.client_id); const [deadline, setDeadline] = useState(flight.deadline ?? '');
+  const [cu, setCu] = useState(flight.clickup_task_url ?? ''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setErr(null);
+    try {
+      const patch: Partial<Flight> = { title: title.trim() || flight.title, client_id: clientId, deadline: deadline || null };
+      if (flight.kind === 'website') { let u = url.trim(); if (!u) throw new Error('Add the site URL.'); if (!/^https?:\/\//.test(u)) u = 'https://' + u; patch.url = u; }
+      if (cu.trim() !== (flight.clickup_task_url ?? '')) {
+        if (!cu.trim()) Object.assign(patch, { clickup_task_id: null, clickup_team_id: null, clickup_task_url: null });
+        else { const p = parseClickUp(cu); if (!p) throw new Error('That doesn’t look like a ClickUp task link.'); Object.assign(patch, { clickup_task_id: p.id, clickup_team_id: p.team, clickup_task_url: cu.trim() }); }
+      }
+      onSaved(await updateFlight(flight.id, patch));
+    } catch (e: any) { setErr(e.message); setBusy(false); }
+  }
+  return (
+    <div className="scrim" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <form className="modal" onSubmit={save} data-no-dust>
+        <div className="row"><div className="col grow" style={{ gap: 6 }}><span className="eyebrow">Edit flight</span><h2>{flight.title}</h2></div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
+        <div className="field"><label>Flight name</label><input value={title} onChange={e => setTitle(e.target.value)} /></div>
+        {flight.kind === 'website' && <div className="field"><label>Site URL</label><input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…" />
+          <span className="caption muted">Changing the URL keeps all checks. Pins stay on the same page paths, so use this for a new draft theme or staging link.</span></div>}
+        <div className="row" style={{ gap: 24, alignItems: 'flex-start' }}>
+          <div className="field grow"><label>Client</label><select value={clientId} onChange={e => setClientId(e.target.value)}>{clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+          <div className="field grow"><label>Launch window</label><input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} /></div>
+        </div>
+        <div className="field"><label>ClickUp task</label><input value={cu} onChange={e => setCu(e.target.value)} placeholder="https://app.clickup.com/t/…" /></div>
+        {err && <span className="small" style={{ color: 'var(--plum)' }}>{err}</span>}
+        <div className="row" style={{ gap: 12 }}><span className="spacer" /><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></div>
+      </form>
+    </div>
+  );
+}
+
+export function EditClientModal({ client, onClose, onSaved }: { client: Client; onClose: () => void; onSaved: (c: Client) => void }) {
+  const [name, setName] = useState(client.name); const [website, setWebsite] = useState(client.website ?? ''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  return (
+    <div className="scrim" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <form className="modal" style={{ width: 480 }} data-no-dust onSubmit={async e => { e.preventDefault(); if (!name.trim()) return; setBusy(true);
+        try { onSaved(await updateClient(client.id, { name: name.trim(), website: website.trim() || null })); } catch (e: any) { setErr(e.message); setBusy(false); } }}>
+        <div className="row"><h2 className="grow">Edit client.</h2><button type="button" className="icon-btn" onClick={onClose}><Icon name="close" /></button></div>
+        <div className="field"><label>Client name</label><input value={name} onChange={e => setName(e.target.value)} autoFocus /></div>
+        <div className="field"><label>Website</label><input value={website} onChange={e => setWebsite(e.target.value)} placeholder="https://…" /></div>
+        {err && <span className="small" style={{ color: 'var(--plum)' }}>{err}</span>}
+        <div className="row" style={{ gap: 12 }}><span className="spacer" /><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy}>Save</button></div>
+      </form>
+    </div>
+  );
+}
+
+// Shared hooks for flight / client actions
+export function useFlightActions(clients: Client[], refresh: () => Promise<void>, after?: { onDeleted?: () => void; onSaved?: (f: Flight) => void }) {
+  const [editing, setEditing] = useState<Flight | null>(null); const [deleting, setDeleting] = useState<Flight | null>(null);
+  const node = <>
+    {editing && <EditFlightModal flight={editing} clients={clients} onClose={() => setEditing(null)} onSaved={async f => { setEditing(null); after?.onSaved?.(f); await refresh(); }} />}
+    {deleting && <ConfirmModal title="Delete this flight?" confirmLabel="Delete flight"
+      body={`“${deleting.title}” and all of its checks, voice notes, replies and approvals will be permanently deleted. This can’t be undone.`}
+      onCancel={() => setDeleting(null)} onConfirm={async () => { await deleteFlight(deleting.id); setDeleting(null); await refresh(); after?.onDeleted?.(); }} />}
+  </>;
+  const items = (f: Flight) => [
+    { label: 'Edit flight', icon: 'settings', onClick: () => setEditing(f) },
+    ...(f.url ? [{ label: 'Open live site', icon: 'arrowRight', onClick: () => window.open(f.url!, '_blank', 'noopener') }] : []),
+    { label: 'Delete flight', icon: 'close', danger: true, onClick: () => setDeleting(f) },
+  ];
+  return { items, node };
+}
+
+export function useClientActions(refresh: () => Promise<void>, onDeleted?: () => void) {
+  const [editing, setEditing] = useState<Client | null>(null); const [deleting, setDeleting] = useState<{ c: Client; n: number } | null>(null);
+  const node = <>
+    {editing && <EditClientModal client={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await refresh(); }} />}
+    {deleting && <ConfirmModal title={`Delete ${deleting.c.name}?`} confirmLabel="Delete client" typeToConfirm={deleting.c.name}
+      body={`This permanently deletes the ${deleting.c.name} folder${deleting.n ? ` and its ${deleting.n} flight${deleting.n === 1 ? '' : 's'}, with every check, voice note and approval` : ''}. This can’t be undone.`}
+      onCancel={() => setDeleting(null)} onConfirm={async () => { await deleteClient(deleting.c.id); setDeleting(null); await refresh(); onDeleted?.(); }} />}
+  </>;
+  const items = (c: Client, flightCount: number) => [
+    { label: 'Edit client', icon: 'settings', onClick: () => setEditing(c) },
+    { label: 'Delete client', icon: 'close', danger: true, onClick: () => setDeleting({ c, n: flightCount }) },
+  ];
+  return { items, node };
+}
