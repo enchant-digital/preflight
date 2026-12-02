@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import ClickUpPanel from '../components/ClickUpPanel';
+import Integrations from '../components/Integrations';
+import FinishReview from '../components/FinishReview';
+import type { ReviewBatch } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { ago, tMinus, updateFlight, viewUrl, type FlightSession } from '../lib/api';
 import type { Approval, Check, CheckStatus, Flight } from '../lib/types';
@@ -31,21 +33,29 @@ export default function Canvas({ session }: { session: FlightSession }) {
   const [filter, setFilter] = useState<CheckStatus | 'all'>('all');
   const [side, setSide] = useState<'none' | 'launch' | 'share'>('none');
   const [sheet, setSheet] = useState(false);
+  const [batched, setBatched] = useState<Set<string>>(new Set()); const [ask, setAsk] = useState<number | null>(null);
+  const [finish, setFinish] = useState<{ batch?: ReviewBatch | null } | null>(null);
   const [editFor, setEditFor] = useState<string | null>(null); const [delCheck, setDelCheck] = useState<Check | null>(null);
   const frame = useRef<HTMLIFrameElement>(null); const wrap = useRef<HTMLDivElement>(null); const imgWrap = useRef<HTMLDivElement>(null);
   const { toast, node: toastNode } = useToast();
-  const [params] = useSearchParams(); const deepCheck = params.get('check');
+  const [params] = useSearchParams(); const deepCheck = params.get('check'); const deepBatch = params.get('batch');
   const { theme, toggle: toggleTheme } = useTheme();
   const [allClients, setAllClients] = useState<Client[]>([]);
   useEffect(() => { if (team) listClients().then(setAllClients).catch(() => {}); }, [team]);
   const flightActions = useFlightActions(allClients, async () => { await load(); }, { onDeleted: () => nav('/'), onSaved: f => setFlight(f) });
 
   const load = useCallback(async () => {
-    try { const d = await session.load(); setFlight(d.flight); setClientName(d.clientName); setChecks(d.checks); setApprovals(d.approvals); }
+    try { const d = await session.load(); setFlight(d.flight); setClientName(d.clientName); setChecks(d.checks); setApprovals(d.approvals);
+      session.batchedIds().then(ids => setBatched(new Set(ids))).catch(() => {}); }
     catch (e: any) { setErr(e.message ?? 'Could not load this flight.'); }
   }, [session]);
   useEffect(() => { load(); return session.subscribe(load); }, [load, session]);
   useEffect(() => { setStardust(false); return () => setStardust(true); }, []);
+  const batchDone = useRef(false);
+  useEffect(() => {
+    if (!deepBatch || batchDone.current || !team || !checks.length) return; batchDone.current = true;
+    supabase.from('review_batches').select('*').eq('id', deepBatch).single().then(({ data }) => { if (data) setFinish({ batch: data as ReviewBatch }); });
+  }, [deepBatch, team, checks.length]);
   const deepDone = useRef(false);
   useEffect(() => { if (deepCheck && !deepDone.current && checks.some(c => c.id === deepCheck)) { deepDone.current = true; setSelected(deepCheck); setSheet(true); } }, [deepCheck, checks]);
 
@@ -79,12 +89,13 @@ export default function Canvas({ session }: { session: FlightSession }) {
     const c = await session.addCheck({ ...d, x: pick.x, y: pick.y, anchor: pick.anchor, selector: pick.selector ?? null, page_path: pick.path ?? view.path,
       device: device === 'mobile' ? 'Mobile' : 'Desktop', viewport: wrap.current ? `${Math.round(wrap.current.clientWidth)} × ${Math.round(wrap.current.clientHeight)}` : null,
       version: flight?.version } as any);
-    setPick(null); setChecks(cs => [...cs, c]); setSelected(c.id); toast(`Check ${c.number} posted`); load();
+    setPick(null); setChecks(cs => [...cs, c]); setSelected(c.id); setAsk(c.number); load();
   }
 
   const visible = useMemo(() => checks.filter(c => filter === 'all' || c.status === filter), [checks, filter]);
   const onPage = checks.filter(c => c.anchor !== 'doc' || !bridged || (c.page_path ?? '/') === view.path);
   const sel = checks.find(c => c.id === selected) ?? null;
+  const unsent = checks.filter(c => c.author_name === session.me && !batched.has(c.id));
 
   function pinStyle(c: Check): React.CSSProperties | null {
     if (c.x == null || c.y == null) return null;
@@ -134,6 +145,7 @@ export default function Canvas({ session }: { session: FlightSession }) {
           <button className={device === 'desktop' ? 'on' : ''} onClick={() => setDevice('desktop')} aria-label="Desktop"><Icon name="desktop" size={16} /></button>
           <button className={device === 'mobile' ? 'on' : ''} onClick={() => setDevice('mobile')} aria-label="Mobile"><Icon name="mobile" size={16} /></button></div>}
         <div className="row grow" style={{ justifyContent: 'flex-end', gap: 10 }}>
+          {unsent.length > 0 && <button className="btn primary sm m-icon finish-btn" onClick={() => { setAsk(null); setFinish({}); }} aria-label="Finish review"><Star size={14} color="#fff" /><span className="lbl-m">Finish review</span><span className="finish-n">{unsent.length}</span></button>}
           {team && flight.id !== 'demo' && <DotsMenu items={flightActions.items(flight)} />}
           {team && <span className="hide-m"><ThemeToggle theme={theme} onToggle={toggleTheme} /></span>}
           {team && <button className="btn secondary sm m-icon" onClick={() => setSide(side === 'share' ? 'none' : 'share')} aria-label="Share and ClickUp"><Icon name="users" size={16} /><span className="lbl-m">Share</span></button>}
@@ -218,6 +230,12 @@ export default function Canvas({ session }: { session: FlightSession }) {
       {delCheck && <ConfirmModal title={`Delete check ${delCheck.number}?`} confirmLabel="Delete check"
         body="This check and all of its replies and voice notes will be permanently deleted. This can’t be undone."
         onCancel={() => setDelCheck(null)} onConfirm={async () => { await session.deleteCheck(delCheck.id); if (selected === delCheck.id) setSelected(null); setDelCheck(null); toast('Check deleted'); await load(); }} />}
+      {ask != null && !pick && <div className="ask-bar" role="status" data-no-dust>
+        <Icon name="check" size={18} /><span className="small grow"><b>Check {ask} posted.</b> Add another check?</span>
+        <button className="btn ghost sm" onClick={() => setAsk(null)}>Add another</button>
+        <button className="btn primary sm" onClick={() => { setAsk(null); setFinish({}); }}>Finish review · {unsent.length}</button></div>}
+      {finish && <FinishReview session={session} flight={flight} team={team} unsent={unsent} allChecks={checks} initialBatch={finish.batch ?? null}
+        onClose={() => setFinish(null)} onFinished={() => { session.batchedIds().then(ids => setBatched(new Set(ids))).catch(() => {}); }} />}
       {toastNode}
     </div>
   );
@@ -342,7 +360,7 @@ function Share({ flight, onClose, onFlight, toast }: { flight: Flight; onClose: 
         <button className={`switch ${flight.guests_paused ? 'on' : ''}`} onClick={() => onFlight({ guests_paused: !flight.guests_paused })} aria-label="Pause guest checks" /></div>
       <div className="field"><label>Launch window</label><input type="date" value={flight.deadline ?? ''} onChange={e => onFlight({ deadline: e.target.value || null })} /></div>
       <div style={{ height: 1, background: 'var(--hairline)' }} />
-      <ClickUpPanel flight={flight} workspaceId={workspaceId} onFlight={onFlight} toast={toast} />
+      <Integrations flight={flight} workspaceId={workspaceId} onFlight={onFlight} toast={toast} />
     </aside>
   );
 }
