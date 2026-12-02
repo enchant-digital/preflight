@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createClient, createFlight, uploadFile } from '../lib/api';
 import type { Client, Flight } from '../lib/types';
 import { Icon } from './ui';
-import { parseClickUp } from './ClickUpPanel';
+import { checkClickUp, parseClickUp } from './ClickUpPanel';
 import { supabase } from '../lib/supabase';
 
 export default function NewFlightModal({ clients, defaultClient, workspaceId, onClose, onCreated }:
@@ -27,7 +27,7 @@ export default function NewFlightModal({ clients, defaultClient, workspaceId, on
       let u = url.trim(); if (kind === 'website') { if (!u) throw new Error('Add the site URL.'); if (!/^https?:\/\//.test(u)) u = 'https://' + u; }
       const cu = cuUrl.trim() ? parseClickUp(cuUrl) : null;
       if (cuUrl.trim() && !cu) throw new Error('That doesn’t look like a ClickUp task link.');
-      if (cu && !hasCu) { if (!cuToken.trim()) throw new Error('Add your ClickUp API token to link the task.'); const { error } = await supabase.rpc('set_clickup_token', { p_ws: workspaceId, p_token: cuToken.trim() }); if (error) throw error; }
+      if (cu && !hasCu) { if (!cuToken.trim()) throw new Error('Add your ClickUp API token to link the task.'); await checkClickUp(cuToken, cu); const { error } = await supabase.rpc('set_clickup_token', { p_ws: workspaceId, p_token: cuToken.trim() }); if (error) throw error; }
       const f = await createFlight({ client_id: cid, kind, title: title.trim() || (kind === 'website' ? new URL(u).hostname : file!.name), url: kind === 'website' ? u : null, file_url: fileUrl, file_type: file?.type ?? null, deadline,
         ...(cu ? { clickup_task_id: cu.id, clickup_team_id: cu.team, clickup_task_url: cuUrl.trim() } : {}) });
       onCreated(f);
