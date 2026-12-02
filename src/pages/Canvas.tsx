@@ -9,7 +9,7 @@ import { setStardust, starBurst } from '../lib/stardust';
 import { Avatar, Chip, Icon, Star, ThemeToggle, VoiceNote, useToast } from '../components/ui';
 import { useTheme } from '../lib/theme';
 import Composer, { type Draft } from '../components/Composer';
-import { DotsMenu, useFlightActions } from '../components/Manage';
+import { ConfirmModal, DotsMenu, useFlightActions } from '../components/Manage';
 import { listClients } from '../lib/api';
 import type { Client } from '../lib/types';
 
@@ -31,6 +31,7 @@ export default function Canvas({ session }: { session: FlightSession }) {
   const [filter, setFilter] = useState<CheckStatus | 'all'>('all');
   const [side, setSide] = useState<'none' | 'launch' | 'share'>('none');
   const [sheet, setSheet] = useState(false);
+  const [editFor, setEditFor] = useState<string | null>(null); const [delCheck, setDelCheck] = useState<Check | null>(null);
   const frame = useRef<HTMLIFrameElement>(null); const wrap = useRef<HTMLDivElement>(null); const imgWrap = useRef<HTMLDivElement>(null);
   const { toast, node: toastNode } = useToast();
   const [params] = useSearchParams(); const deepCheck = params.get('check');
@@ -143,7 +144,7 @@ export default function Canvas({ session }: { session: FlightSession }) {
       <div className="canvas-body">
         {/* Checks panel */}
         <aside className={`panel ${sel ? 'white' : ''} ${sheet ? 'sheet-open' : ''}`} data-no-dust>
-          {sel ? <Thread check={sel} session={session} team={team} onBack={() => setSelected(null)} onChanged={load} index={checks.indexOf(sel)} total={checks.length}
+          {sel ? <Thread key={sel.id} check={sel} session={session} team={team} onBack={() => setSelected(null)} onChanged={load} startEdit={editFor === sel.id} onEditDone={() => setEditFor(null)} onDelete={() => setDelCheck(sel)} index={checks.indexOf(sel)} total={checks.length}
             onStep={d => { const n = checks[checks.indexOf(sel) + d]; if (n) focusCheck(n); }} onClose={() => setSheet(false)} /> : (
             <div className="scroll">
               <div className="row"><h3>Checks</h3><span className="small muted">{checks.length}</span><span className="spacer" />
@@ -156,16 +157,19 @@ export default function Canvas({ session }: { session: FlightSession }) {
               {visible.length === 0 && <div className="col" style={{ gap: 8, padding: '24px 4px', alignItems: 'flex-start' }}>
                 <Star size={22} /><span className="medium">No checks yet.</span><span className="small muted">Click anything on the page to leave the first one, or switch to Talk to record a voice note over a section.</span></div>}
               {visible.map(c => (
-                <button key={c.id} className="ccard" onClick={() => focusCheck(c)}>
+                <div key={c.id} className="ccard" role="button" tabIndex={0} onClick={() => focusCheck(c)} onKeyDown={e => { if (e.key === 'Enter') focusCheck(c); }}>
                   <div className="row"><span className={`mini-pin ${c.voice_url ? 'voice' : ''} ${c.status === 'cleared' ? 'cleared' : ''}`}>{c.voice_url ? <Icon name="mic" size={12} /> : c.number}</span>
                     <span className="small medium">{c.author_name}</span><span className="caption muted grow">{ago(c.created_at)}</span>
-                    {c.visibility === 'team' && <Icon name="lock" size={14} />}<Icon name={c.device === 'Mobile' ? 'mobile' : 'desktop'} size={16} /></div>
+                    {c.visibility === 'team' && <Icon name="lock" size={14} />}<Icon name={c.device === 'Mobile' ? 'mobile' : 'desktop'} size={16} />
+                    {(team || c.author_name === session.me) && <DotsMenu items={[
+                      { label: 'Edit check', icon: 'settings', onClick: () => { focusCheck(c); setEditFor(c.id); } },
+                      { label: 'Delete check', icon: 'close', danger: true, onClick: () => setDelCheck(c) }]} />}</div>
                   <span className="small" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{c.body}</span>
                   {c.voice_url && <VoiceNote url={c.voice_url} seconds={c.voice_seconds} />}
                   <div className="row"><Chip status={c.status} /><span className="spacer" />
                     <span className="row caption muted" style={{ gap: 4 }}><Icon name="comment" size={14} />{c.replies?.length ?? 0}</span>
                     {c.assignee && <Avatar name={c.assignee} size="sm" />}</div>
-                </button>))}
+                </div>))}
             </div>)}
         </aside>
 
@@ -211,6 +215,9 @@ export default function Canvas({ session }: { session: FlightSession }) {
       </div>
       {!team && <button className="caption muted" style={{ position: 'fixed', right: 16, bottom: 12, zIndex: 3 }} onClick={() => { localStorage.removeItem('pf-guest-name'); nav(0); }}>Not {session.me}?</button>}
       {flightActions.node}
+      {delCheck && <ConfirmModal title={`Delete check ${delCheck.number}?`} confirmLabel="Delete check"
+        body="This check and all of its replies and voice notes will be permanently deleted. This can’t be undone."
+        onCancel={() => setDelCheck(null)} onConfirm={async () => { await session.deleteCheck(delCheck.id); if (selected === delCheck.id) setSelected(null); setDelCheck(null); toast('Check deleted'); await load(); }} />}
       {toastNode}
     </div>
   );
@@ -222,8 +229,21 @@ function PinEl({ c, sel, style, onClick }: { c: Check; sel: boolean; style: Reac
     {c.voice_url ? <Icon name="mic" size={13} /> : c.number}</button>;
 }
 
-function Thread({ check: c, session, team, onBack, onChanged, index, total, onStep, onClose }:
-  { check: Check; session: FlightSession; team: boolean; onBack: () => void; onChanged: () => void; index: number; total: number; onStep: (d: number) => void; onClose: () => void }) {
+function EditBox({ initial, onSave, onCancel }: { initial: string; onSave: (v: string) => Promise<void>; onCancel: () => void }) {
+  const [v, setV] = useState(initial); const [busy, setBusy] = useState(false);
+  return <div className="col" style={{ gap: 8 }}>
+    <textarea className="edit-box" value={v} onChange={e => setV(e.target.value)} autoFocus rows={3}
+      onKeyDown={e => { if (e.key === 'Escape') onCancel(); if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { setBusy(true); onSave(v.trim()).finally(() => setBusy(false)); } }} />
+    <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}><button className="btn ghost" onClick={onCancel}>Cancel</button>
+      <button className="btn primary" disabled={busy || !v.trim()} onClick={async () => { setBusy(true); try { await onSave(v.trim()); } finally { setBusy(false); } }}>{busy ? 'Saving…' : 'Save'}</button></div>
+  </div>;
+}
+
+function Thread({ check: c, session, team, onBack, onChanged, startEdit, onEditDone, onDelete, index, total, onStep, onClose }:
+  { check: Check; session: FlightSession; team: boolean; onBack: () => void; onChanged: () => void; startEdit: boolean; onEditDone: () => void; onDelete: () => void; index: number; total: number; onStep: (d: number) => void; onClose: () => void }) {
+  const [editing, setEditing] = useState(false); const [editReply, setEditReply] = useState<string | null>(null); const [delReply, setDelReply] = useState<string | null>(null);
+  useEffect(() => { if (startEdit) { setEditing(true); onEditDone(); } }, [startEdit, onEditDone]);
+  const mine = (name: string) => team || name === session.me;
   const [assignee, setAssignee] = useState(c.assignee ?? '');
   useEffect(() => setAssignee(c.assignee ?? ''), [c.id, c.assignee]);
   const set = async (patch: Partial<Check>) => { await session.updateCheck(c.id, patch); onChanged(); };
@@ -235,8 +255,10 @@ function Thread({ check: c, session, team, onBack, onChanged, index, total, onSt
         <button className="icon-btn" disabled={index >= total - 1} onClick={() => onStep(1)}><Icon name="arrowRight" size={14} /></button>
         <button className="icon-btn" onClick={onClose}><Icon name="close" size={14} /></button></div>
       <div className="row" style={{ gap: 10 }}><span className={`mini-pin ${c.voice_url ? 'voice' : ''}`}>{c.voice_url ? <Icon name="mic" size={12} /> : c.number}</span>
-        <Avatar name={c.author_name} /><div className="col"><span className="small medium">{c.author_name}</span><span className="caption muted">{ago(c.created_at)}{c.visibility === 'team' ? ' · Team only' : ''}</span></div></div>
-      {c.body && <p style={{ margin: 0 }}>{c.body}</p>}
+        <Avatar name={c.author_name} /><div className="col grow"><span className="small medium">{c.author_name}</span><span className="caption muted">{ago(c.created_at)}{c.visibility === 'team' ? ' · Team only' : ''}</span></div>
+        {mine(c.author_name) && <DotsMenu items={[{ label: c.body ? 'Edit check' : 'Add text', icon: 'settings', onClick: () => setEditing(true) }, { label: 'Delete check', icon: 'close', danger: true, onClick: onDelete }]} />}</div>
+      {editing ? <EditBox initial={c.body ?? ''} onCancel={() => setEditing(false)} onSave={async v => { await session.editCheck(c.id, v); setEditing(false); onChanged(); }} />
+        : c.body && <p style={{ margin: 0 }}>{c.body}</p>}
       {c.voice_url && <VoiceNote url={c.voice_url} seconds={c.voice_seconds} />}
       {c.transcript && <div className="transcript"><span className="row eyebrow" style={{ color: 'var(--plum)', gap: 6 }}><Icon name="mic" size={14} />Transcript</span>“{c.transcript}”</div>}
       {c.attachment_url && (/\.(png|jpe?g|webp|gif)$/i.test(c.attachment_url) ? <a href={c.attachment_url} target="_blank" rel="noopener"><img src={c.attachment_url} alt="Attachment" style={{ width: '100%', borderRadius: 8 }} /></a>
@@ -252,9 +274,13 @@ function Thread({ check: c, session, team, onBack, onChanged, index, total, onSt
       {(c.replies ?? []).length === 0 && <span className="small muted">No replies yet.</span>}
       {(c.replies ?? []).map(r => (
         <div key={r.id} className="row" style={{ gap: 10, alignItems: 'flex-start' }}><Avatar name={r.author_name} size="sm" />
-          <div className="col grow" style={{ gap: 4 }}><span className="caption muted">{r.author_name} · {ago(r.created_at)}{r.visibility === 'team' ? ' · Team only' : ''}</span>
-            {r.body && <span className="small">{r.body}</span>}{r.voice_url && <VoiceNote url={r.voice_url} />}{r.transcript && <span className="caption muted">“{r.transcript}”</span>}</div></div>))}
+          <div className="col grow" style={{ gap: 4 }}><div className="row" style={{ gap: 6 }}><span className="caption muted grow">{r.author_name} · {ago(r.created_at)}{r.visibility === 'team' ? ' · Team only' : ''}</span>
+              {mine(r.author_name) && <DotsMenu items={[{ label: r.body ? 'Edit reply' : 'Add text', icon: 'settings', onClick: () => setEditReply(r.id) }, { label: 'Delete reply', icon: 'close', danger: true, onClick: () => setDelReply(r.id) }]} />}</div>
+            {editReply === r.id ? <EditBox initial={r.body ?? ''} onCancel={() => setEditReply(null)} onSave={async v => { await session.editReply(r.id, v); setEditReply(null); onChanged(); }} />
+              : r.body && <span className="small">{r.body}</span>}{r.voice_url && <VoiceNote url={r.voice_url} />}{r.transcript && <span className="caption muted">“{r.transcript}”</span>}</div></div>))}
       <div className="spacer" />
+      {delReply && <ConfirmModal title="Delete this reply?" confirmLabel="Delete reply" body="This reply will be permanently deleted. This can’t be undone."
+        onCancel={() => setDelReply(null)} onConfirm={async () => { await session.deleteReply(delReply); setDelReply(null); onChanged(); }} />}
       <Composer compact me={session.me} canTeam={team} label="reply" onSubmit={async d => { await session.addReply(c.id, { body: d.body, voice_url: d.voice_url, transcript: d.transcript, visibility: d.visibility } as any); onChanged(); }} />
     </div>
   );
