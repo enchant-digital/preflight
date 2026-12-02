@@ -258,3 +258,12 @@ h3 { font-size:22px; line-height:1.2; }
 .ccard:has(.dots.open) { position:relative; z-index:60; }
 .edit-box { width:100%; resize:vertical; font:inherit; font-size:14px; line-height:1.5; padding:10px 12px; border-radius:10px; border:1px solid var(--hairline); background:var(--white); color:var(--navy); outline:none; }
 .edit-box:focus { border-color:var(--plum); }
+
+/* Finish review */
+.ask-bar { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:70; display:flex; align-items:center; gap:12px; padding:10px 12px 10px 16px;
+  background:var(--white); border:1px solid var(--hairline); border-radius:999px; box-shadow:var(--shadow); width:min(560px, calc(100vw - 24px)); animation:askIn .2s ease-out; }
+@keyframes askIn { from { opacity:0; transform:translate(-50%, 8px); } to { opacity:1; transform:translate(-50%, 0); } }
+.finish-btn { position:relative; } .finish-n { background:rgba(255,255,255,.25); border-radius:999px; padding:0 7px; font-size:11px; line-height:18px; margin-left:2px; }
+.finish-list { gap:12px; max-height:260px; overflow:auto; padding:12px; border:1px solid var(--hairline); border-radius:12px; }
+.intg { display:flex; flex-direction:column; gap:10px; padding:14px; border:1px solid var(--hairline); border-radius:12px; }
+@media (max-width: 760px) { .ask-bar { bottom:84px; border-radius:16px; flex-wrap:wrap; } }
