@@ -226,3 +226,20 @@ h3 { font-size:22px; line-height:1.2; }
 @media (prefers-reduced-motion: reduce) { .stardust { display:none; } * { transition:none !important; } }
 
 .crumb { text-decoration:none; } .crumb:hover { color:var(--plum); text-decoration:underline; text-underline-offset:3px; }
+
+/* ⋯ menus */
+.dots { position:relative; display:inline-flex; }
+.dots-btn { display:inline-flex; padding:6px; border-radius:999px; color:var(--navy); }
+.dots-btn:hover { background:var(--ivory); }
+.dots-btn.light { background:rgba(22,15,42,.75); color:#fff; } .dots-btn.light:hover { background:rgba(22,15,42,.92); }
+.menu { position:absolute; top:calc(100% + 6px); right:0; min-width:190px; background:var(--white); border:1px solid var(--hairline); border-radius:12px; box-shadow:var(--shadow); padding:6px; z-index:80; display:flex; flex-direction:column; }
+.menu button { display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:8px; font-size:14px; text-align:left; color:var(--navy); }
+.menu button:hover { background:var(--ivory); }
+.menu button.danger { color:#C2385A; } .menu button.danger:hover { background:rgba(194,56,90,.08); }
+.btn.danger { background:#C2385A; color:#fff; } .btn.danger:hover { background:#A62D4B; }
+.fcard { position:relative; }
+.fcard .card-dots { position:absolute; top:10px; right:10px; z-index:3; opacity:0; transition:opacity .15s; }
+.fcard:hover .card-dots, .fcard .card-dots:focus-within { opacity:1; }
+@media (hover:none) { .fcard .card-dots { opacity:1; } }
+.nav-row { position:relative; } .nav-row .dots { position:absolute; right:4px; top:50%; transform:translateY(-50%); opacity:0; }
+.nav-row:hover .dots, .nav-row .dots:focus-within { opacity:1; } .nav-row:hover .count { visibility:hidden; }
