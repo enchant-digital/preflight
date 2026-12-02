@@ -30,6 +30,12 @@ export async function updateFlight(id: string, patch: Partial<Flight>): Promise<
 }
 
 // ───── Uploads ─────
+export async function deleteFlight(id: string) { must(await supabase.from('flights').delete().eq('id', id)); }
+export async function updateClient(id: string, patch: Partial<Client>): Promise<Client> {
+  return must<Client>(await supabase.from('clients').update(patch).eq('id', id).select().single());
+}
+export async function deleteClient(id: string) { must(await supabase.from('clients').delete().eq('id', id)); }
+
 export async function uploadFile(file: Blob, folder: string, ext: string): Promise<string> {
   const path = `${folder}/${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage.from('media').upload(path, file, { contentType: (file as File).type || undefined, upsert: false });
