@@ -52,6 +52,10 @@ export interface FlightSession {
   addCheck(c: NewCheck): Promise<Check>;
   addReply(checkId: string, r: Partial<Reply>): Promise<Reply>;
   updateCheck(id: string, patch: Partial<Check>): Promise<void>;
+  editCheck(id: string, body: string): Promise<void>;
+  deleteCheck(id: string): Promise<void>;
+  editReply(id: string, body: string): Promise<void>;
+  deleteReply(id: string): Promise<void>;
   setApproval(name: string, state: Approval['state'], email?: string): Promise<void>;
   subscribe(onChange: () => void): () => void;
 }
@@ -76,6 +80,10 @@ export function teamSession(flightId: string, me: string): FlightSession {
       return must(await supabase.from('replies').insert({ ...r, check_id: checkId, author_name: me, author_id: u.user?.id }).select().single());
     },
     async updateCheck(id, patch) { must(await supabase.from('checks').update(patch).eq('id', id)); },
+    async editCheck(id, body) { must(await supabase.from('checks').update({ body }).eq('id', id)); },
+    async deleteCheck(id) { must(await supabase.from('checks').delete().eq('id', id)); },
+    async editReply(id, body) { must(await supabase.from('replies').update({ body }).eq('id', id)); },
+    async deleteReply(id) { must(await supabase.from('replies').delete().eq('id', id)); },
     async setApproval(name, state, email) {
       must(await supabase.from('approvals').upsert({ flight_id: flightId, reviewer_name: name, reviewer_email: email ?? null, state, updated_at: new Date().toISOString() }, { onConflict: 'flight_id,reviewer_name' }));
     },
@@ -101,6 +109,10 @@ export function guestSession(slug: string, me: string): FlightSession {
     async addCheck(c) { return must(await supabase.rpc('guest_add_check', { p_slug: slug, p: { ...c, author_name: me } })); },
     async addReply(checkId, r) { return must(await supabase.rpc('guest_add_reply', { p_slug: slug, p_check: checkId, p: { ...r, author_name: me } })); },
     async updateCheck() { throw new Error('Only the Enchant crew can change status.'); },
+    async editCheck(id, body) { must(await supabase.rpc('guest_edit_check', { p_slug: slug, p_id: id, p_name: me, p_body: body })); },
+    async deleteCheck(id) { must(await supabase.rpc('guest_delete_check', { p_slug: slug, p_id: id, p_name: me })); },
+    async editReply(id, body) { must(await supabase.rpc('guest_edit_reply', { p_slug: slug, p_id: id, p_name: me, p_body: body })); },
+    async deleteReply(id) { must(await supabase.rpc('guest_delete_reply', { p_slug: slug, p_id: id, p_name: me })); },
     async setApproval(name, state, email) { must(await supabase.rpc('guest_set_approval', { p_slug: slug, p_name: name, p_email: email ?? null, p_state: state })); },
     subscribe(onChange) { const t = setInterval(onChange, 8000); return () => clearInterval(t); },
   };
@@ -140,6 +152,10 @@ export function demoSession(me = 'You'): FlightSession {
     async addCheck(c) { const k = { replies: [], status: 'open', visibility: 'everyone', assignee: null, version: 2, voice_url: null, voice_seconds: null, transcript: null, attachment_url: null, ...c, id: 'd' + n, number: n++, flight_id: 'demo', author_name: me, created_at: new Date().toISOString() } as Check; checks.push(k); ping(); return k; },
     async addReply(id, r) { const rep = { id: crypto.randomUUID(), check_id: id, body: null, voice_url: null, transcript: null, visibility: 'everyone', ...r, author_name: me, created_at: new Date().toISOString() } as Reply; checks.find(c => c.id === id)?.replies?.push(rep); ping(); return rep; },
     async updateCheck(id, patch) { checks = checks.map(c => c.id === id ? { ...c, ...patch } : c); ping(); },
+    async editCheck(id, body) { checks = checks.map(c => c.id === id ? { ...c, body } : c); ping(); },
+    async deleteCheck(id) { checks = checks.filter(c => c.id !== id); ping(); },
+    async editReply(id, body) { checks.forEach(c => c.replies?.forEach(r => { if (r.id === id) r.body = body; })); ping(); },
+    async deleteReply(id) { checks.forEach(c => { if (c.replies) c.replies = c.replies.filter(r => r.id !== id); }); ping(); },
     async setApproval(name, state) { const a = approvals.find(x => x.reviewer_name === name); if (a) a.state = state; else approvals.push({ id: crypto.randomUUID(), flight_id: 'demo', reviewer_name: name, reviewer_email: null, state, updated_at: now }); ping(); },
     subscribe(fn) { listeners.add(fn); return () => { listeners.delete(fn); }; },
   };
