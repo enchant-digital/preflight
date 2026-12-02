@@ -58,7 +58,10 @@ export interface FlightSession {
   deleteReply(id: string): Promise<void>;
   setApproval(name: string, state: Approval['state'], email?: string): Promise<void>;
   subscribe(onChange: () => void): () => void;
+  batchedIds(): Promise<string[]>;
+  finishReview(note: string): Promise<ReviewBatch>;
 }
+export type ReviewBatch = { id: string; check_ids: string[]; created_at: string; reviewer_name?: string; note?: string | null };
 
 export function teamSession(flightId: string, me: string): FlightSession {
   return {
@@ -80,6 +83,8 @@ export function teamSession(flightId: string, me: string): FlightSession {
       return must(await supabase.from('replies').insert({ ...r, check_id: checkId, author_name: me, author_id: u.user?.id }).select().single());
     },
     async updateCheck(id, patch) { must(await supabase.from('checks').update(patch).eq('id', id)); },
+    async batchedIds() { const rows: { check_ids: string[] }[] = must(await supabase.from('review_batches').select('check_ids').eq('flight_id', flightId)); return rows.flatMap(r => r.check_ids); },
+    async finishReview(note) { return must(await supabase.rpc('finish_review', { p_flight: flightId, p_name: me, p_note: note })); },
     async editCheck(id, body) { must(await supabase.from('checks').update({ body }).eq('id', id)); },
     async deleteCheck(id) { must(await supabase.from('checks').delete().eq('id', id)); },
     async editReply(id, body) { must(await supabase.from('replies').update({ body }).eq('id', id)); },
@@ -109,6 +114,8 @@ export function guestSession(slug: string, me: string): FlightSession {
     async addCheck(c) { return must(await supabase.rpc('guest_add_check', { p_slug: slug, p: { ...c, author_name: me } })); },
     async addReply(checkId, r) { return must(await supabase.rpc('guest_add_reply', { p_slug: slug, p_check: checkId, p: { ...r, author_name: me } })); },
     async updateCheck() { throw new Error('Only the Enchant crew can change status.'); },
+    async batchedIds() { return (must(await supabase.rpc('guest_batched_ids', { p_slug: slug })) as string[] | null) ?? []; },
+    async finishReview(note) { return must(await supabase.rpc('guest_finish_review', { p_slug: slug, p_name: me, p_note: note })); },
     async editCheck(id, body) { must(await supabase.rpc('guest_edit_check', { p_slug: slug, p_id: id, p_name: me, p_body: body })); },
     async deleteCheck(id) { must(await supabase.rpc('guest_delete_check', { p_slug: slug, p_id: id, p_name: me })); },
     async editReply(id, body) { must(await supabase.rpc('guest_edit_reply', { p_slug: slug, p_id: id, p_name: me, p_body: body })); },
@@ -145,7 +152,7 @@ export function demoSession(me = 'You'): FlightSession {
     { id: 'a1', flight_id: 'demo', reviewer_name: 'Hannah Price', reviewer_email: null, state: 'nogo', updated_at: now },
     { id: 'a2', flight_id: 'demo', reviewer_name: 'Max Ward', reviewer_email: null, state: 'go', updated_at: now },
   ];
-  let n = 3; const listeners = new Set<() => void>(); const ping = () => listeners.forEach(l => l());
+  const batched = new Set<string>(); let n = 3; const listeners = new Set<() => void>(); const ping = () => listeners.forEach(l => l());
   return {
     mode: 'team', me,
     async load() { return { flight, clientName: 'Lumen Skin (demo)', checks: structuredClone(checks), approvals: structuredClone(approvals) }; },
@@ -158,8 +165,57 @@ export function demoSession(me = 'You'): FlightSession {
     async deleteReply(id) { checks.forEach(c => { if (c.replies) c.replies = c.replies.filter(r => r.id !== id); }); ping(); },
     async setApproval(name, state) { const a = approvals.find(x => x.reviewer_name === name); if (a) a.state = state; else approvals.push({ id: crypto.randomUUID(), flight_id: 'demo', reviewer_name: name, reviewer_email: null, state, updated_at: now }); ping(); },
     subscribe(fn) { listeners.add(fn); return () => { listeners.delete(fn); }; },
+    async batchedIds() { return [...batched]; },
+    async finishReview(note) { const ids = checks.filter(c => c.author_name === me && !batched.has(c.id)).map(c => c.id); if (!ids.length) throw new Error('There are no new checks to send.'); ids.forEach(i => batched.add(i)); ping(); return { id: 'demo-' + Date.now(), check_ids: ids, created_at: new Date().toISOString(), reviewer_name: me, note }; },
   };
 }
 
 // Load client sites through Preflight's proxy so any site can be reviewed (no snippet needed)
 export const viewUrl = (url: string | null) => !url ? '' : url.startsWith('/') ? url : `/view?url=${encodeURIComponent(url)}`;
+
+// ───── Integrations: ClickUp, Figma, Slack ─────
+export type IntegrationKind = 'clickup' | 'figma' | 'slack';
+export type IntegrationStatus = { clickup: boolean; figma: boolean; slack: boolean; slack_webhook: boolean };
+export type Delivery = { id: number; batch_id: string | null; kind: string; label: string | null; created_at: string; status_code: number | null; state: 'ok' | 'error' | 'pending' | 'skipped'; detail: string | null };
+
+export async function integrationStatus(ws: string): Promise<IntegrationStatus> {
+  return (must(await supabase.rpc('integration_status', { p_ws: ws })) as IntegrationStatus | null) ?? { clickup: false, figma: false, slack: false, slack_webhook: false };
+}
+export async function checkIntegration(kind: IntegrationKind, token: string, extra: Record<string, unknown> = {}): Promise<string> {
+  const res = await fetch('/api/integration-check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, token: token.trim(), ...extra }) });
+  const d = await res.json().catch(() => ({ ok: false, error: 'Couldn’t reach the check service. Try again.' }));
+  if (!d.ok) throw new Error(d.error || 'That token didn’t work.');
+  return d.label ?? '';
+}
+export async function saveIntegrationToken(ws: string, kind: IntegrationKind | 'slack_webhook', token: string) {
+  must(await supabase.rpc('set_integration_token', { p_ws: ws, p_kind: kind, p_token: token.trim() }));
+}
+export async function testIntegration(flightId: string, kind: IntegrationKind): Promise<number> {
+  return must(await supabase.rpc('test_integration', { p_flight: flightId, p_kind: kind }));
+}
+export async function deliveryStatus(flightId: string, limit = 20): Promise<Delivery[]> {
+  return (must(await supabase.rpc('delivery_status', { p_flight: flightId, p_limit: limit })) as Delivery[] | null) ?? [];
+}
+/** Wait for pg_net to come back with the result of the newest deliveries (it sends a moment after the insert). */
+export async function waitForDeliveries(flightId: string, match: (d: Delivery) => boolean, timeoutMs = 15000): Promise<Delivery[]> {
+  const start = Date.now(); let last: Delivery[] = [];
+  while (Date.now() - start < timeoutMs) {
+    last = (await deliveryStatus(flightId, 40)).filter(match);
+    if (last.length && last.every(d => d.state !== 'pending')) return last;
+    await new Promise(r => setTimeout(r, 1200));
+  }
+  return last;
+}
+export function parseFigma(url: string): { fileKey: string; nodeId: string | null } | null {
+  const m = url.trim().match(/figma\.com\/(?:design|file|proto)\/([A-Za-z0-9]+)(?:\/branch\/([A-Za-z0-9]+))?/);
+  if (!m) return null;
+  const node = url.match(/[?&]node-id=([0-9]+[-:][0-9]+)/);
+  return { fileKey: m[2] ?? m[1], nodeId: node ? node[1].replace('-', ':') : null };
+}
+export function parseSlackChannel(v: string): string | null {
+  const t = v.trim(); if (!t) return null;
+  const a = t.match(/\/archives\/([A-Z0-9]+)/); if (a) return a[1];
+  if (/^[CGD][A-Z0-9]{6,}$/.test(t)) return t;
+  if (/^#?[a-z0-9._-]+$/i.test(t)) return t.startsWith('#') ? t : '#' + t;
+  return null;
+}
