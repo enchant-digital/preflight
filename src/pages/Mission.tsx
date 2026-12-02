@@ -1,12 +1,16 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { DotsMenu, useClientActions, useFlightActions } from '../components/Manage';
 import { useWorkspace } from '../components/Shell';
 import FlightCard from '../components/FlightCard';
 import { Icon } from '../components/ui';
 import { useAuth } from '../lib/auth';
 
 export default function Mission({ view = 'home' }: { view?: 'home' | 'client' | 'activity' | 'archive' }) {
-  const { clients, flights, loading, openNew } = useWorkspace();
+  const { clients, flights, loading, openNew, refresh } = useWorkspace();
+  const nav = useNavigate();
+  const fa = useFlightActions(clients, refresh);
+  const ca = useClientActions(refresh, () => nav('/'));
   const { name } = useAuth(); const { clientId } = useParams();
   const [tab, setTab] = useState<'all' | 'in_review' | 'changes' | 'cleared'>(view === 'archive' ? 'cleared' : 'all');
   const [q, setQ] = useState('');
@@ -35,7 +39,7 @@ export default function Mission({ view = 'home' }: { view?: 'home' | 'client' | 
               <>{greet}, {name.split(' ')[0]}. {awaiting === 0 ? 'All clear for now.' : <>{awaiting} <span className="italic">{awaiting === 1 ? 'flight is' : 'flights are'}</span> awaiting clearance.</>}</>}</h1>
           </>}
         </div>
-        {view === 'client' ? <button className="btn primary" onClick={() => openNew(clientId)}>New flight for {client?.name}</button> :
+        {view === 'client' ? <div className="row" style={{ gap: 8 }}><button className="btn primary" onClick={() => openNew(clientId)}>New flight for {client?.name}</button>{client && <DotsMenu items={ca.items(client, flights.filter(f => f.client_id === client.id).length)} />}</div> :
           <label className="row" style={{ borderBottom: '1px solid var(--navy)', paddingBottom: 10, width: 280 }}><Icon name="search" size={18} />
             <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search flights" style={{ border: 0, outline: 'none', background: 'transparent', flex: 1, fontSize: 13 }} /></label>}
       </div>
@@ -65,7 +69,7 @@ export default function Mission({ view = 'home' }: { view?: 'home' | 'client' | 
               <Link to={`/clients/${c.id}`} className="row small medium" style={{ color: 'var(--plum)', textDecoration: 'none', gap: 6 }}>View all <Icon name="arrowRight" size={16} /></Link>
             </div>}
             <div className="grid">
-              {fl.map(f => <FlightCard key={f.id} f={f} />)}
+              {fl.map(f => <FlightCard key={f.id} f={f} menu={fa.items(f)} />)}
               {view === 'client' && <button className="new-tile" onClick={() => openNew(c.id)}>
                 <span style={{ background: 'var(--ivory)', borderRadius: 999, padding: 12, display: 'flex' }}><Icon name="plus" size={22} /></span>
                 <span className="medium">New flight</span><span className="caption muted">Paste a URL or drop a file</span></button>}
@@ -73,6 +77,7 @@ export default function Mission({ view = 'home' }: { view?: 'home' | 'client' | 
           </section>
         );
       })}
+      {fa.node}{ca.node}
     </div>
   );
 }

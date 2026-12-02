@@ -9,6 +9,9 @@ import { setStardust, starBurst } from '../lib/stardust';
 import { Avatar, Chip, Icon, Star, ThemeToggle, VoiceNote, useToast } from '../components/ui';
 import { useTheme } from '../lib/theme';
 import Composer, { type Draft } from '../components/Composer';
+import { DotsMenu, useFlightActions } from '../components/Manage';
+import { listClients } from '../lib/api';
+import type { Client } from '../lib/types';
 
 type Pick = { x: number; y: number; selector?: string; rect?: { x: number; y: number; w: number; h: number }; path?: string; anchor: Check['anchor']; voice?: boolean };
 type View = { scrollX: number; scrollY: number; path: string };
@@ -32,6 +35,9 @@ export default function Canvas({ session }: { session: FlightSession }) {
   const { toast, node: toastNode } = useToast();
   const [params] = useSearchParams(); const deepCheck = params.get('check');
   const { theme, toggle: toggleTheme } = useTheme();
+  const [allClients, setAllClients] = useState<Client[]>([]);
+  useEffect(() => { if (team) listClients().then(setAllClients).catch(() => {}); }, [team]);
+  const flightActions = useFlightActions(allClients, async () => { await load(); }, { onDeleted: () => nav('/'), onSaved: f => setFlight(f) });
 
   const load = useCallback(async () => {
     try { const d = await session.load(); setFlight(d.flight); setClientName(d.clientName); setChecks(d.checks); setApprovals(d.approvals); }
@@ -127,6 +133,7 @@ export default function Canvas({ session }: { session: FlightSession }) {
           <button className={device === 'desktop' ? 'on' : ''} onClick={() => setDevice('desktop')} aria-label="Desktop"><Icon name="desktop" size={16} /></button>
           <button className={device === 'mobile' ? 'on' : ''} onClick={() => setDevice('mobile')} aria-label="Mobile"><Icon name="mobile" size={16} /></button></div>}
         <div className="row grow" style={{ justifyContent: 'flex-end', gap: 10 }}>
+          {team && flight.id !== 'demo' && <DotsMenu items={flightActions.items(flight)} />}
           {team && <span className="hide-m"><ThemeToggle theme={theme} onToggle={toggleTheme} /></span>}
           {team && <button className="btn secondary sm m-icon" onClick={() => setSide(side === 'share' ? 'none' : 'share')} aria-label="Share and ClickUp"><Icon name="users" size={16} /><span className="lbl-m">Share</span></button>}
           <button className="btn dark sm m-icon" onClick={() => setSide(side === 'launch' ? 'none' : 'launch')} aria-label="Launch checklist"><Icon name="check" size={16} /><span className="lbl-m">Launch checklist</span></button>
@@ -203,6 +210,7 @@ export default function Canvas({ session }: { session: FlightSession }) {
         <button style={{ background: 'var(--pink)', color: '#fff', borderRadius: 999, padding: 12, display: 'flex' }} onClick={() => setMode('voice')} aria-label="Talk"><Icon name="mic" size={20} /></button>
       </div>
       {!team && <button className="caption muted" style={{ position: 'fixed', right: 16, bottom: 12, zIndex: 3 }} onClick={() => { localStorage.removeItem('pf-guest-name'); nav(0); }}>Not {session.me}?</button>}
+      {flightActions.node}
       {toastNode}
     </div>
   );
