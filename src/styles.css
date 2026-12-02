@@ -252,3 +252,9 @@ h3 { font-size:22px; line-height:1.2; }
 .fcard .card-dots:has(.dots.open) { opacity:1; }
 .menu { isolation:isolate; }
 .fcard:has(.dots.open) { overflow:visible; }
+
+.ccard { cursor:pointer; } .ccard:focus-visible { outline:2px solid var(--plum); }
+.ccard .dots-btn { padding:4px; margin:-4px -4px -4px 2px; }
+.ccard:has(.dots.open) { position:relative; z-index:60; }
+.edit-box { width:100%; resize:vertical; font:inherit; font-size:14px; line-height:1.5; padding:10px 12px; border-radius:10px; border:1px solid var(--hairline); background:var(--white); color:var(--navy); outline:none; }
+.edit-box:focus { border-color:var(--plum); }
