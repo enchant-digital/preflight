@@ -1,11 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
-import { deleteClient, deleteFlight, updateClient, updateFlight } from '../lib/api';
+import { deleteClient, deleteFlight, parseFigma, updateClient, updateFlight } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import type { Client, Flight } from '../lib/types';
 import { Icon, useToast } from './ui';
 import { parseClickUp } from './ClickUpPanel';
 import FolderAccess from './FolderAccess';
 import { useAuth } from '../lib/auth';
+
+// Figma frame links → the fields Finish review uses to pin comments
+export function figmaFields(desktop: string, mobile: string): Partial<Flight> {
+  const d = desktop.trim() ? parseFigma(desktop) : null; const m = mobile.trim() ? parseFigma(mobile) : null;
+  if (desktop.trim() && !d) throw new Error('The desktop Figma link isn’t a Figma design link (figma.com/design/…).');
+  if (mobile.trim() && !m) throw new Error('The mobile Figma link isn’t a Figma design link (figma.com/design/…).');
+  if (d && m && d.fileKey !== m.fileKey) throw new Error('Desktop and mobile frames need to be in the same Figma file.');
+  if ((d && !d.nodeId) || (m && !m.nodeId)) throw new Error('Link to a frame, not the whole file: in Figma, right-click the frame → Copy link to selection.');
+  return { figma_url: desktop.trim() || null, figma_url_mobile: mobile.trim() || null, figma_file_key: (d ?? m)?.fileKey ?? null,
+    figma_node_desktop: d?.nodeId ?? null, figma_node_mobile: m?.nodeId ?? null };
+}
+export function FigmaFields({ desktop, mobile, setDesktop, setMobile }: { desktop: string; mobile: string; setDesktop: (v: string) => void; setMobile: (v: string) => void }) {
+  return <div className="col" style={{ gap: 8 }}>
+    <div className="row" style={{ gap: 24, alignItems: 'flex-start' }}>
+      <div className="field grow"><label>Figma frame · desktop (optional)</label><input value={desktop} onChange={e => setDesktop(e.target.value)} placeholder="https://www.figma.com/design/…?node-id=…" /></div>
+      <div className="field grow"><label>Figma frame · mobile (optional)</label><input value={mobile} onChange={e => setMobile(e.target.value)} placeholder="https://www.figma.com/design/…?node-id=…" /></div>
+    </div>
+    <span className="caption muted">In Figma, right-click the frame → <b>Copy link to selection</b>. When the review is finished, each check is pinned to the same spot on the matching frame.</span>
+  </div>;
+}
 
 export const isStaff = (email: string) => /@enchant\.digital$/i.test(email.trim());
 export const clientLink = (c: Client) => `${location.origin}/c/${c.share_slug}`;
@@ -48,6 +68,7 @@ export function EditFlightModal({ flight, clients, onClose, onSaved }: { flight:
   const [title, setTitle] = useState(flight.title); const [url, setUrl] = useState(flight.url ?? '');
   const [clientId, setClientId] = useState(flight.client_id); const [deadline, setDeadline] = useState(flight.deadline ?? '');
   const [cu, setCu] = useState(flight.clickup_task_url ?? ''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [fd, setFd] = useState(flight.figma_url ?? ''); const [fm, setFm] = useState(flight.figma_url_mobile ?? '');
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
@@ -57,6 +78,7 @@ export function EditFlightModal({ flight, clients, onClose, onSaved }: { flight:
         if (!cu.trim()) Object.assign(patch, { clickup_task_id: null, clickup_team_id: null, clickup_task_url: null });
         else { const p = parseClickUp(cu); if (!p) throw new Error('That doesn’t look like a ClickUp task link.'); Object.assign(patch, { clickup_task_id: p.id, clickup_team_id: p.team, clickup_task_url: cu.trim() }); }
       }
+      if (fd.trim() !== (flight.figma_url ?? '') || fm.trim() !== (flight.figma_url_mobile ?? '')) Object.assign(patch, figmaFields(fd, fm));
       onSaved(await updateFlight(flight.id, patch));
     } catch (e: any) { setErr(e.message); setBusy(false); }
   }
@@ -73,6 +95,7 @@ export function EditFlightModal({ flight, clients, onClose, onSaved }: { flight:
           <div className="field grow"><label>Launch window</label><input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} /></div>
         </div>
         <div className="field"><label>ClickUp task</label><input value={cu} onChange={e => setCu(e.target.value)} placeholder="https://app.clickup.com/t/…" /></div>
+        <FigmaFields desktop={fd} mobile={fm} setDesktop={setFd} setMobile={setFm} />
         {err && <span className="small" style={{ color: 'var(--plum)' }}>{err}</span>}
         <div className="row" style={{ gap: 12 }}><span className="spacer" /><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></div>
       </form>
