@@ -39,7 +39,7 @@ export default function Mission({ view = 'home' }: { view?: 'home' | 'client' | 
               <>{greet}, {name.split(' ')[0]}. {awaiting === 0 ? 'All clear for now.' : <>{awaiting} <span className="italic">{awaiting === 1 ? 'flight is' : 'flights are'}</span> awaiting clearance.</>}</>}</h1>
           </>}
         </div>
-        {view === 'client' ? <div className="row" style={{ gap: 8 }}><button className="btn primary" onClick={() => openNew(clientId)}>New flight for {client?.name}</button>{client && <DotsMenu items={ca.items(client, flights.filter(f => f.client_id === client.id).length)} />}</div> :
+        {view === 'client' ? <div className="row" style={{ gap: 8 }}>{client?.share_slug && <button className="btn secondary" onClick={() => ca.copy(client)}><Icon name="link" size={16} />Copy client link</button>}<button className="btn primary" onClick={() => openNew(clientId)}>New flight for {client?.name}</button>{client && <DotsMenu items={ca.items(client, flights.filter(f => f.client_id === client.id).length)} />}</div> :
           <label className="row" style={{ borderBottom: '1px solid var(--navy)', paddingBottom: 10, width: 280 }}><Icon name="search" size={18} />
             <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search flights" style={{ border: 0, outline: 'none', background: 'transparent', flex: 1, fontSize: 13 }} /></label>}
       </div>
