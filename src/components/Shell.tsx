@@ -7,10 +7,10 @@ import { Avatar, Icon, Lockup, ThemeToggle } from './ui';
 import { useTheme } from '../lib/theme';
 import NewFlightModal from './NewFlightModal';
 import TeamModal from './TeamModal';
-import { DotsMenu, useClientActions } from './Manage';
+import { DotsMenu, isStaff, useClientActions } from './Manage';
 import { supabase } from '../lib/supabase';
 
-type Workspace = { id: string; name: string; role: string };
+type Workspace = { id: string; name: string; role: string; access?: string };
 type WS = { clients: Client[]; flights: Flight[]; loading: boolean; refresh: () => Promise<void>; openNew: (clientId?: string) => void; workspace: Workspace | null };
 const Ctx = createContext<WS>({ clients: [], flights: [], loading: true, refresh: async () => {}, openNew: () => {}, workspace: null });
 export const useWorkspace = () => useContext(Ctx);
@@ -44,7 +44,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <NavLink end to="/" className="nav-item"><Icon name="home" size={18} />Mission control</NavLink>
           <NavLink to="/activity" className="nav-item"><Icon name="bell" size={18} />Open checks<span className="count">{openChecks}</span></NavLink>
           <NavLink to="/archive" className="nav-item"><Icon name="archive" size={18} />Cleared</NavLink>
-          <button className="nav-item" onClick={() => setTeam(true)} style={{ textAlign: 'left' }}><Icon name="users" size={18} />{workspace?.name ?? 'Workspace'}<span className="count">Invite</span></button>
           <div className="row" style={{ padding: '24px 8px 8px 12px' }}>
             <span className="eyebrow grow">Clients</span>
             <button className="icon-btn" title="New client" onClick={() => setNewFor(null)}><Icon name="plus" size={16} /></button>
@@ -58,6 +57,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           ))}
           {!loading && clients.length === 0 && <span className="small muted" style={{ padding: '4px 12px' }}>No clients yet.</span>}
           <div className="spacer" />
+          {isStaff(email) && <button className="nav-item" onClick={() => setTeam(true)} style={{ textAlign: 'left' }}><Icon name="settings" size={18} />Settings<span className="count">People & access</span></button>}
           <div className="row" style={{ padding: '12px 8px 0', gap: 10 }}>
             <Avatar name={name || email} />
             <div className="col grow"><span className="small medium">{name}</span><span className="caption muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{email}</span></div>
@@ -74,7 +74,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <button onClick={async () => { await signOut(); nav('/signin'); }}><Icon name="logout" size={22} />Sign out</button>
       </nav>
       {clientActions.node}
-      {team && workspace && <TeamModal workspace={workspace} onClose={() => setTeam(false)} onRenamed={n => setWorkspace({ ...workspace, name: n })} />}
+      {team && workspace && <TeamModal workspace={workspace} clients={clients} flights={flights} onClose={() => setTeam(false)} onRenamed={n => setWorkspace({ ...workspace, name: n })} />}
       {newFor !== undefined && workspace && <NewFlightModal clients={clients} workspaceId={workspace.id} defaultClient={newFor ?? undefined} onClose={() => setNewFor(undefined)}
         onCreated={async (f) => { setNewFor(undefined); await refresh(); nav(`/flights/${f.id}`); }} />}
     </Ctx.Provider>
