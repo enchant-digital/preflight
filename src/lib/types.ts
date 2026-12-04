@@ -1,4 +1,4 @@
-export type Client = { id: string; name: string; website: string | null; created_at: string; slack_channel?: string | null };
+export type Client = { id: string; name: string; website: string | null; created_at: string; slack_channel?: string | null; share_slug?: string; workspace_id?: string };
 export type FlightStatus = 'in_review' | 'changes' | 'cleared';
 export type Flight = {
   id: string; client_id: string; title: string; kind: 'website' | 'upload';
