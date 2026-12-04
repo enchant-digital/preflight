@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { deleteClient, deleteFlight, updateClient, updateFlight } from '../lib/api';
+import { supabase } from '../lib/supabase';
 import type { Client, Flight } from '../lib/types';
-import { Icon } from './ui';
+import { Icon, useToast } from './ui';
 import { parseClickUp } from './ClickUpPanel';
+import FolderAccess from './FolderAccess';
+import { useAuth } from '../lib/auth';
+
+export const isStaff = (email: string) => /@enchant\.digital$/i.test(email.trim());
+export const clientLink = (c: Client) => `${location.origin}/c/${c.share_slug}`;
+export async function copyText(t: string) { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
 
 // ⋯ menu
 export function DotsMenu({ items, light }: { items: { label: string; icon: string; danger?: boolean; onClick: () => void }[]; light?: boolean }) {
@@ -75,6 +82,7 @@ export function EditFlightModal({ flight, clients, onClose, onSaved }: { flight:
 
 export function EditClientModal({ client, onClose, onSaved }: { client: Client; onClose: () => void; onSaved: (c: Client) => void }) {
   const [name, setName] = useState(client.name); const [website, setWebsite] = useState(client.website ?? ''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [slug, setSlug] = useState(client.share_slug ?? ''); const [note, setNote] = useState<string | null>(null);
   return (
     <div className="scrim" onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <form className="modal" style={{ width: 480 }} data-no-dust onSubmit={async e => { e.preventDefault(); if (!name.trim()) return; setBusy(true);
@@ -82,6 +90,12 @@ export function EditClientModal({ client, onClose, onSaved }: { client: Client; 
         <div className="row"><h2 className="grow">Edit client.</h2><button type="button" className="icon-btn" onClick={onClose}><Icon name="close" /></button></div>
         <div className="field"><label>Client name</label><input value={name} onChange={e => setName(e.target.value)} autoFocus /></div>
         <div className="field"><label>Website</label><input value={website} onChange={e => setWebsite(e.target.value)} placeholder="https://…" /></div>
+        {slug && <div className="field"><label>Client link</label>
+          <div className="pill-input"><Icon name="link" size={16} /><input readOnly value={`${location.origin}/c/${slug}`} onFocus={e => e.target.select()} />
+            <button type="button" className="small medium" style={{ color: 'var(--plum)' }} onClick={async () => { await copyText(`${location.origin}/c/${slug}`); setNote('Client link copied.'); }}>Copy</button></div>
+          <span className="caption muted">Anyone with this link can see and review every {client.name} flight, without an account. {' '}
+            <button type="button" className="link-btn" onClick={async () => { const { data, error } = await supabase.rpc('reset_client_link', { p_client: client.id }); if (error) setErr(error.message); else { setSlug(data as string); setNote('New link created. The old one no longer works.'); } }}>Reset link</button></span>
+          {note && <span className="caption" style={{ color: 'var(--plum)' }}>{note}</span>}</div>}
         {err && <span className="small" style={{ color: 'var(--plum)' }}>{err}</span>}
         <div className="row" style={{ gap: 12 }}><span className="spacer" /><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy}>Save</button></div>
       </form>
@@ -92,13 +106,15 @@ export function EditClientModal({ client, onClose, onSaved }: { client: Client; 
 // Shared hooks for flight / client actions
 export function useFlightActions(clients: Client[], refresh: () => Promise<void>, after?: { onDeleted?: () => void; onSaved?: (f: Flight) => void }) {
   const [editing, setEditing] = useState<Flight | null>(null); const [deleting, setDeleting] = useState<Flight | null>(null);
-  const node = <>
+  const { toast, node: toastNode } = useToast();
+  const node = <>{toastNode}
     {editing && <EditFlightModal flight={editing} clients={clients} onClose={() => setEditing(null)} onSaved={async f => { setEditing(null); after?.onSaved?.(f); await refresh(); }} />}
     {deleting && <ConfirmModal title="Delete this flight?" confirmLabel="Delete flight"
       body={`“${deleting.title}” and all of its checks, voice notes, replies and approvals will be permanently deleted. This can’t be undone.`}
       onCancel={() => setDeleting(null)} onConfirm={async () => { await deleteFlight(deleting.id); setDeleting(null); await refresh(); after?.onDeleted?.(); }} />}
   </>;
   const items = (f: Flight) => [
+    { label: 'Copy flight link', icon: 'link', onClick: async () => { const u = `${location.origin}/f/${f.share_slug}`; toast(await copyText(u) ? `Link to “${f.title}” copied. Only this flight opens.` : u); } },
     { label: 'Edit flight', icon: 'settings', onClick: () => setEditing(f) },
     ...(f.url ? [{ label: 'Open live site', icon: 'arrowRight', onClick: () => window.open(f.url!, '_blank', 'noopener') }] : []),
     { label: 'Delete flight', icon: 'close', danger: true, onClick: () => setDeleting(f) },
@@ -108,15 +124,21 @@ export function useFlightActions(clients: Client[], refresh: () => Promise<void>
 
 export function useClientActions(refresh: () => Promise<void>, onDeleted?: () => void) {
   const [editing, setEditing] = useState<Client | null>(null); const [deleting, setDeleting] = useState<{ c: Client; n: number } | null>(null);
-  const node = <>
+  const { toast, node: toastNode } = useToast(); const [access, setAccess] = useState<Client | null>(null);
+  const staff = isStaff(useAuth().email);
+  const node = <>{toastNode}
+    {access && <FolderAccess client={access} onClose={() => setAccess(null)} />}
     {editing && <EditClientModal client={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await refresh(); }} />}
     {deleting && <ConfirmModal title={`Delete ${deleting.c.name}?`} confirmLabel="Delete client" typeToConfirm={deleting.c.name}
       body={`This permanently deletes the ${deleting.c.name} folder${deleting.n ? ` and its ${deleting.n} flight${deleting.n === 1 ? '' : 's'}, with every check, voice note and approval` : ''}. This can’t be undone.`}
       onCancel={() => setDeleting(null)} onConfirm={async () => { await deleteClient(deleting.c.id); setDeleting(null); await refresh(); onDeleted?.(); }} />}
   </>;
+  const copy = async (c: Client) => toast(await copyText(clientLink(c)) ? `Client link copied. It opens every ${c.name} flight.` : clientLink(c));
   const items = (c: Client, flightCount: number) => [
+    ...(c.share_slug ? [{ label: 'Copy client link', icon: 'link', onClick: () => copy(c) }] : []),
+    ...(staff ? [{ label: 'Manage access', icon: 'users', onClick: () => setAccess(c) }] : []),
     { label: 'Edit client', icon: 'settings', onClick: () => setEditing(c) },
     { label: 'Delete client', icon: 'close', danger: true, onClick: () => setDeleting({ c, n: flightCount }) },
   ];
-  return { items, node };
+  return { items, node, copy };
 }
