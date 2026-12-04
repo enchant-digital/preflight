@@ -8,6 +8,8 @@ import SignIn from './pages/SignIn';
 import Mission from './pages/Mission';
 import Canvas from './pages/Canvas';
 import Guest from './pages/Guest';
+import ClientFolder from './pages/ClientFolder';
+import './access.css';
 
 function RequireTeam({ children }: { children: React.ReactNode }) {
   const { session, loading, isTeam } = useAuth();
@@ -31,6 +33,7 @@ export default function App() {
         <Routes>
           <Route path="/signin" element={<SignIn />} />
           <Route path="/f/:slug" element={<Guest />} />
+          <Route path="/c/:slug" element={<ClientFolder />} />
           <Route path="/demo" element={<Demo />} />
           <Route path="/flights/:flightId" element={<RequireTeam><TeamFlight /></RequireTeam>} />
           <Route path="/" element={<RequireTeam><Shell><Mission /></Shell></RequireTeam>} />
