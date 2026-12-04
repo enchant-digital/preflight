@@ -89,7 +89,7 @@ begin
   if tok is not null and chan is not null then
     select net.http_post('https://slack.com/api/chat.postMessage',
       jsonb_build_object('channel', ltrim(chan, '#'), 'text', p_text, 'blocks', p_blocks, 'unfurl_links', false), '{}'::jsonb,
-      jsonb_build_object('Authorization', 'Bearer ' || tok, 'Content-Type', 'application/json; charset=utf-8')) into rid;
+      jsonb_build_object('Authorization', 'Bearer ' || tok, 'Content-Type', 'application/json')) into rid;
   elsif hook is not null then
     select net.http_post(hook, jsonb_build_object('text', p_text, 'blocks', p_blocks), '{}'::jsonb,
       jsonb_build_object('Content-Type', 'application/json')) into rid;
@@ -179,13 +179,9 @@ begin
     btns := btns || jsonb_build_object('type', 'button', 'text', jsonb_build_object('type', 'plain_text', 'text', 'Figma file'), 'url', f.figma_url);
     btns := btns || jsonb_build_object('type', 'button', 'text', jsonb_build_object('type', 'plain_text', 'text', 'Apply in Figma with Claude'), 'url', link || '&apply=1');
   end if;
-  blocks := jsonb_build_array(
-    jsonb_build_object('type', 'section', 'text', jsonb_build_object('type', 'mrkdwn', 'text',
-      '🏁 *' || new.reviewer_name || '* finished reviewing *' || f.title || '* for ' || f.client_name || ' · ' || n || ' check' || case when n = 1 then '' else 's' end
-      || coalesce(E'\n> ' || new.note, ''))),
-    jsonb_build_object('type', 'section', 'text', jsonb_build_object('type', 'mrkdwn', 'text', left(coalesce(nullif(lines, ''), '_No checks_'), 2900))),
-    jsonb_build_object('type', 'actions', 'elements', btns));
-  perform public.pf_slack_send(new.flight_id, new.reviewer_name || ' finished reviewing ' || f.title || ' (' || n || ' checks)', blocks, new.id, null);
+  blocks := jsonb_build_array(jsonb_build_object('type', 'section', 'text', jsonb_build_object('type', 'mrkdwn', 'text',
+    '🏁 *<' || base || '|' || f.title || '>* flight reviews are finished.')));
+  perform public.pf_slack_send(new.flight_id, f.title || ' flight reviews are finished.', blocks, new.id, null);
 
   -- Figma: one comment per check
   for k in select * from checks where id = any(new.check_ids) order by number loop
@@ -248,7 +244,7 @@ begin
     return public.pf_clickup_send(p_flight, '✅ Preflight is connected to this task. Checks, voice notes, replies and finished reviews for “' || f.title || '” will appear here.', null, 'Connection test');
   elsif p_kind = 'slack' then
     rid := public.pf_slack_send(p_flight, '✅ Preflight is connected', jsonb_build_array(jsonb_build_object('type', 'section', 'text', jsonb_build_object('type', 'mrkdwn',
-      'text', '✅ *Preflight is connected.* Finished reviews for *' || f.title || '* (' || f.client_name || ') will be posted here.'))), null, 'Connection test');
+      'text', '✅ *Preflight is connected.* You''ll get a message here when *' || f.title || '* flight reviews are finished.'))), null, 'Connection test');
     if rid is null then raise exception 'Connect Slack and set a channel first.'; end if;
     return rid;
   elsif p_kind = 'figma' then
