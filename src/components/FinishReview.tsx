@@ -81,7 +81,7 @@ export default function FinishReview({ session, flight, unsent, team, onClose, o
           <span className="caption muted">{team ? 'This posts a summary to the linked ClickUp task and Slack channel, and pins each check as a comment on the Figma frame.' : 'This sends your checks to the Enchant team in one go. You can keep adding checks afterwards.'}</span>
           {err && <span className="small" style={{ color: '#C2385A' }}>{err}</span>}
           <div className="row" style={{ gap: 12 }}><span className="spacer" /><button className="btn ghost" onClick={onClose} disabled={step === 'sending'}>Keep reviewing</button>
-            <button className="btn primary" onClick={send} disabled={step === 'sending' || !sentChecks.length}><Star size={16} color="#fff" />{step === 'sending' ? 'Sending…' : 'Finish & send'}</button></div>
+            <button className="btn primary" onClick={send} disabled={step === 'sending' || !sentChecks.length}>{step === 'sending' ? 'Sending…' : 'Finish & send'}</button></div>
         </>}
 
         {step === 'done' && <>

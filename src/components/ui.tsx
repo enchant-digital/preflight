@@ -34,8 +34,8 @@ export function Icon({ name, size = 20, className = '' }: { name: keyof typeof I
 }
 
 export const STAR_PATH = 'M28 14C14.8941 14.4943 14.4943 14.8941 14 28C13.5057 14.8941 13.1059 14.4943 0 14C13.1059 13.5057 13.5057 13.1059 14 0C14.4943 13.1059 14.8941 13.5057 28 14Z';
-export const Star = ({ size = 22, color = '#CF57F2' }: { size?: number; color?: string }) =>
-  <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true"><path d={STAR_PATH} fill={color} /></svg>;
+export const Star = ({ size = 22, color = 'var(--accent)' }: { size?: number; color?: string }) =>
+  <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true"><path d={STAR_PATH} style={{ fill: color }} /></svg>;
 export const StarCluster = ({ className = '', color = '#fff' }: { className?: string; color?: string }) => (
   <svg className={className} viewBox="0 0 133 168" aria-hidden="true"><g fill={color}>
     <path d="M122.29 106.855C65.0498 109.014 63.3036 110.76 61.1449 168C58.9861 110.76 57.24 109.014 0 106.855C57.24 104.696 58.9861 102.95 61.1449 45.7102C63.3036 102.95 65.0498 104.696 122.29 106.855Z" />
@@ -53,7 +53,7 @@ export function Lockup({ dark = false }: { dark?: boolean }) {
   );
 }
 
-const AV_COLOURS = ['#5D2E91', '#543CA2', '#CF57F2', '#A080BE', '#2F8F5B'];
+const AV_COLOURS = ['#5D2E91', '#160F2A', '#3A3150', '#5E5770'];
 export function Avatar({ name, size = '' }: { name: string; size?: '' | 'sm' | 'lg' }) {
   const c = AV_COLOURS[[...name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % AV_COLOURS.length];
   return <span className={`avatar ${size}`} style={{ background: c }} title={name}>{initials(name)}</span>;
@@ -92,7 +92,7 @@ export function useToast() {
 }
 
 // Dark side / light side of the Force toggle
-const Moon = () => <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path d="M38 30C35.5 31.3 32.7 32 29.7 32C20.4 32 12.8 24.4 12.8 15C12.8 12 13.5 9.2 14.8 6.8C8.5 9.6 4 15.9 4 23.3C4 33.6 12.4 42 22.7 42C30.1 42 36.4 37.5 38 30Z" fill="none" stroke="currentColor" strokeWidth="2.5" /><path d="M34 6C34.3 10 35 10.7 39 11C35 11.3 34.3 12 34 16C33.7 12 33 11.3 29 11C33 10.7 33.7 10 34 6Z" fill="#CF57F2" /></svg>;
+const Moon = () => <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path d="M38 30C35.5 31.3 32.7 32 29.7 32C20.4 32 12.8 24.4 12.8 15C12.8 12 13.5 9.2 14.8 6.8C8.5 9.6 4 15.9 4 23.3C4 33.6 12.4 42 22.7 42C30.1 42 36.4 37.5 38 30Z" fill="none" stroke="currentColor" strokeWidth="2.5" /><path d="M34 6C34.3 10 35 10.7 39 11C35 11.3 34.3 12 34 16C33.7 12 33 11.3 29 11C33 10.7 33.7 10 34 6Z" style={{ fill: 'var(--accent)' }} /></svg>;
 const Sun = () => <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="8" fill="none" stroke="currentColor" strokeWidth="2.5" /><path d="M24 4V10M24 38V44M4 24H10M38 24H44M10 10L14 14M34 34L38 38M10 38L14 34M34 14L38 10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" /></svg>;
 export function ThemeToggle({ theme, onToggle }: { theme: 'light' | 'dark'; onToggle: () => void }) {
   const dark = theme === 'dark';
@@ -100,7 +100,7 @@ export function ThemeToggle({ theme, onToggle }: { theme: 'light' | 'dark'; onTo
     <button className="theme-toggle" onClick={onToggle} data-no-dust
       title={dark ? 'Return to the light side. It’s brighter here.' : 'Come to the dark side. We have cookies.'}
       aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
-      <span className="knob" style={{ color: dark ? '#FFD86B' : 'var(--plum)' }}>{dark ? <Sun /> : <Moon />}</span>
+      <span className="knob" style={{ color: 'var(--accent)' }}>{dark ? <Sun /> : <Moon />}</span>
       <span className="lbl">{dark ? 'Return to the light side' : 'Join the dark side'}</span>
     </button>
   );
