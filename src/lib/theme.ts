@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 export type Theme = 'light' | 'dark';
-const read = (): Theme => { try { return (localStorage.getItem('pf-theme') as Theme) || 'light'; } catch { return 'light'; } };
+const read = (): Theme => { try { return (localStorage.getItem('pf-theme') as Theme) || 'dark'; } catch { return 'dark'; } };
 
 // Applies the crew's chosen side of the Force while a backend screen is mounted.
 export function useTheme() {
