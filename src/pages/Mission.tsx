@@ -36,7 +36,7 @@ export default function Mission({ view = 'home' }: { view?: 'home' | 'client' | 
           </> : <>
             <span className="eyebrow">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
             <h1>{view === 'archive' ? <>Cleared for <span className="italic">launch</span>.</> : view === 'activity' ? <>Flights with <span className="italic">open checks</span>.</> :
-              <>{greet}, {name.split(' ')[0]}. {awaiting === 0 ? 'All clear for now.' : <>{awaiting} <span className="italic">{awaiting === 1 ? 'flight is' : 'flights are'}</span> awaiting clearance.</>}</>}</h1>
+              <>{greet}, {name.split(' ')[0]}. {awaiting === 0 ? <>All clear <span className="italic">for now.</span></> : <>{awaiting} {awaiting === 1 ? 'flight is' : 'flights are'} <span className="italic">awaiting clearance.</span></>}</>}</h1>
           </>}
         </div>
         {view === 'client' ? <div className="row" style={{ gap: 8 }}>{client?.share_slug && <button className="btn secondary" onClick={() => ca.copy(client)}><Icon name="link" size={16} />Copy client link</button>}<button className="btn primary" onClick={() => openNew(clientId)}>New flight for {client?.name}</button>{client && <DotsMenu items={ca.items(client, flights.filter(f => f.client_id === client.id).length)} />}</div> :

@@ -337,9 +337,9 @@ function Launch({ flight, checks, approvals, session, team, onClose, onFlight, o
         <div className="row" style={{ gap: 10 }}><button className={`btn ${mine?.state === 'nogo' ? 'dark' : 'secondary'} grow`} onClick={() => setState(session.me, 'nogo')}>No-go</button>
           <button className={`btn ${mine?.state === 'go' ? 'dark' : 'primary'} grow`} onClick={e => { setState(session.me, 'go'); starBurst(e.clientX, e.clientY); }}>Go for launch</button></div></div>}
       <div className="spacer" />
-      {team && <><div className="row" style={{ gap: 10 }}>
-        <button className="btn secondary grow" onClick={() => onFlight({ status: 'changes' })}>Changes needed</button>
-        <button className="btn primary grow" onClick={e => onFlight({ status: 'cleared' }, e)}>Clear for launch</button></div>
+      {team && <><div className="col" style={{ gap: 10 }}>
+        <button className="btn primary block" onClick={e => onFlight({ status: 'cleared' }, e)}>Clear for launch</button>
+        <button className="btn secondary block" onClick={() => onFlight({ status: 'changes' })}>Changes needed</button></div>
         <span className="caption muted">Clearing marks this version as approved. Start a new version to collect another round of checks.</span>
         <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => onFlight({ version: flight.version + 1, status: 'in_review' })}>Start version {flight.version + 1}</button></>}
     </aside>
