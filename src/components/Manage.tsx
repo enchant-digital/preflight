@@ -27,6 +27,15 @@ export function FigmaFields({ desktop, mobile, setDesktop, setMobile }: { deskto
   </div>;
 }
 
+// Same page key the snippet uses: path + meaningful query, without preview / tracking parameters
+export function cleanPath(p: string): string {
+  let u: URL; try { u = new URL(p, 'https://x.invalid'); } catch { return p; }
+  ['preview_theme_id', '_pos', '_sid', '_ss', '_psq', '_v', 'fbclid', 'gclid', 'variant'].forEach(k => u.searchParams.delete(k));
+  [...u.searchParams.keys()].forEach(k => { if (/^utm_/.test(k)) u.searchParams.delete(k); });
+  const q = u.searchParams.toString(); return (u.pathname.replace(/\/+$/, '') || '/') + (q ? '?' + q : '');
+}
+const startPath = (url: string | null) => { try { return url ? cleanPath(new URL(url).pathname + new URL(url).search) : null; } catch { return null; } };
+
 export const isStaff = (email: string) => /@enchant\.digital$/i.test(email.trim());
 export const clientLink = (c: Client) => `${location.origin}/c/${c.share_slug}`;
 export async function copyText(t: string) { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
@@ -79,7 +88,16 @@ export function EditFlightModal({ flight, clients, onClose, onSaved }: { flight:
         else { const p = parseClickUp(cu); if (!p) throw new Error('That doesn’t look like a ClickUp task link.'); Object.assign(patch, { clickup_task_id: p.id, clickup_team_id: p.team, clickup_task_url: cu.trim() }); }
       }
       if (fd.trim() !== (flight.figma_url ?? '') || fm.trim() !== (flight.figma_url_mobile ?? '')) Object.assign(patch, figmaFields(fd, fm));
-      onSaved(await updateFlight(flight.id, patch));
+      const saved = await updateFlight(flight.id, patch);
+      // New link opens a different start page (e.g. a new draft theme with a new page handle):
+      // move the checks left on the old start page so their pins follow.
+      const from = startPath(flight.url), to = startPath(patch.url ?? flight.url);
+      if (from && to && from !== to) {
+        const { data } = await supabase.from('checks').select('id, page_path').eq('flight_id', flight.id);
+        const ids = (data ?? []).filter((c: any) => cleanPath(c.page_path ?? '/') === from).map((c: any) => c.id);
+        if (ids.length) await supabase.from('checks').update({ page_path: to }).in('id', ids);
+      }
+      onSaved(saved);
     } catch (e: any) { setErr(e.message); setBusy(false); }
   }
   return (
