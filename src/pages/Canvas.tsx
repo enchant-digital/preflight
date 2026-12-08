@@ -5,6 +5,7 @@ import FinishReview from '../components/FinishReview';
 import type { ReviewBatch } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { ago, tMinus, updateFlight, viewUrl, type FlightSession } from '../lib/api';
+import { cleanPath } from '../components/Manage';
 import type { Approval, Check, CheckStatus, Flight } from '../lib/types';
 import { STATUS_LABEL } from '../lib/types';
 import { setStardust, starBurst } from '../lib/stardust';
@@ -28,6 +29,7 @@ export default function Canvas({ session }: { session: FlightSession }) {
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [bridged, setBridged] = useState<boolean | null>(null);
   const [view, setView] = useState<View>({ scrollX: 0, scrollY: 0, path: '/' });
+  const [loc, setLoc] = useState<Record<string, { x: number; y: number }>>({});
   const [pick, setPick] = useState<Pick | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState<CheckStatus | 'all'>('all');
@@ -67,6 +69,7 @@ export default function Canvas({ session }: { session: FlightSession }) {
       const m = e.data;
       if (m.type === 'ready') { setBridged(true); setView({ scrollX: m.scrollX, scrollY: m.scrollY, path: m.path }); post({ type: 'mode', mode }); }
       if (m.type === 'scroll') setView(v => ({ ...v, scrollX: m.scrollX, scrollY: m.scrollY }));
+      if (m.type === 'located') setLoc(m.pos || {});
       if (m.type === 'pick') { setPick({ x: m.x, y: m.y, selector: m.selector, rect: m.rect, path: m.path, anchor: 'doc', voice: m.voice }); setSelected(null); }
     };
     window.addEventListener('message', onMsg); return () => window.removeEventListener('message', onMsg);
@@ -93,7 +96,13 @@ export default function Canvas({ session }: { session: FlightSession }) {
   }
 
   const visible = useMemo(() => checks.filter(c => filter === 'all' || c.status === filter), [checks, filter]);
-  const onPage = checks.filter(c => c.anchor !== 'doc' || !bridged || (c.page_path ?? '/') === view.path);
+  const onPage = checks.filter(c => c.anchor !== 'doc' || !bridged || cleanPath(c.page_path ?? '/') === cleanPath(view.path));
+  const locKey = onPage.filter(c => c.anchor === 'doc' && c.selector).map(c => c.id + c.x + c.y).join('|');
+  useEffect(() => {
+    if (!bridged) return;
+    const items = onPage.filter(c => c.anchor === 'doc' && c.selector && c.x != null && c.y != null).map(c => ({ id: c.id, selector: c.selector, x: Number(c.x), y: Number(c.y) }));
+    post({ type: 'locate', items }); const t = setTimeout(() => post({ type: 'locate', items }), 1500); return () => clearTimeout(t);
+  }, [bridged, view.path, locKey, post]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = checks.find(c => c.id === selected) ?? null;
   const unsent = checks.filter(c => c.author_name === session.me && !batched.has(c.id));
 
@@ -102,7 +111,8 @@ export default function Canvas({ session }: { session: FlightSession }) {
     if (c.anchor === 'image') return { left: `${c.x}%`, top: `${c.y}%` };
     if (c.anchor === 'viewport') return { left: `${c.x}%`, top: `${c.y}%` };
     if (!bridged) return null;
-    return { left: c.x - view.scrollX, top: c.y - view.scrollY };
+    const p = loc[c.id] ?? { x: Number(c.x), y: Number(c.y) };
+    return { left: p.x - view.scrollX, top: p.y - view.scrollY };
   }
   function focusCheck(c: Check) {
     setSelected(c.id); setPick(null); setSheet(true);
