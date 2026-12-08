@@ -9,7 +9,10 @@
   window.__preflight = true;
   var mode = 'browse', hl = null, tag = null;
   var send = function (m) { m.pf = 1; window.parent.postMessage(m, '*'); };
-  var realPath = function () { try { if (window.__pfRealUrl) { var r = new URL(window.__pfRealUrl); return r.pathname + r.search; } } catch (_) {} return location.pathname + location.search; };
+  // Page key for pins: path + meaningful query (?view=…), without preview / tracking parameters
+  var cleanPath = function (u) { var q = new URLSearchParams(u.search); ['preview_theme_id', '_pos', '_sid', '_ss', '_psq', '_v', 'fbclid', 'gclid', 'variant'].forEach(function (k) { q.delete(k); });
+    Array.from(q.keys()).forEach(function (k) { if (/^utm_/.test(k)) q.delete(k); }); var s = q.toString(); var p = u.pathname.replace(/\/+$/, '') || '/'; return p + (s ? '?' + s : ''); };
+  var realPath = function () { try { if (window.__pfRealUrl) return cleanPath(new URL(window.__pfRealUrl)); } catch (_) {} return cleanPath(location); };
   var state = function () { return { path: realPath(), scrollX: window.scrollX, scrollY: window.scrollY, w: innerWidth, h: document.documentElement.scrollHeight }; };
 
   function selector(el) {
@@ -75,7 +78,22 @@
       var el = null; try { el = m.selector && document.querySelector(m.selector); } catch (_) {}
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); else window.scrollTo({ top: m.y, behavior: 'smooth' });
     }
+    if (m.type === 'locate') { items = m.items || []; locate(); }
   });
+  // Keep each pin on the element it was left on, even if the layout or theme changed:
+  // the saved point is clamped inside that element's current box.
+  var items = [];
+  function locate() {
+    if (!items.length) return; var pos = {};
+    items.forEach(function (it) {
+      var el = null; try { el = it.selector && document.querySelector(it.selector); } catch (_) {}
+      if (!el) return; var r = el.getBoundingClientRect(); if (!r.width && !r.height) return;
+      var L = r.left + window.scrollX, T = r.top + window.scrollY;
+      pos[it.id] = { x: Math.min(Math.max(it.x, L + 6), L + Math.max(r.width - 6, 6)), y: Math.min(Math.max(it.y, T + 6), T + Math.max(r.height - 6, 6)) };
+    });
+    send({ type: 'located', pos: pos });
+  }
+  window.addEventListener('resize', locate); window.addEventListener('load', function () { setTimeout(locate, 300); setTimeout(locate, 2000); });
   function ready() { var s = state(); s.type = 'ready'; send(s); }
   if (document.readyState === 'complete' || document.readyState === 'interactive') ready(); else document.addEventListener('DOMContentLoaded', ready);
   window.addEventListener('load', ready);
